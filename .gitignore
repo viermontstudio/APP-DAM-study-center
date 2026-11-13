@@ -1,0 +1,24 @@
+# Archivos compilados y carpetas de build
+*.class
+bin/
+out/
+build/
+.gradle/
+target/
+
+# Carpetas y archivos privados
+_private/
+*_private*
+
+# Ignorar todos los ficheros JSON salvo el test de muestra
+*.json
+!sample_quiz.json
+!src/sample_quiz.json
+
+# Entorno e IDE (VS Code / IntelliJ / OS)
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+

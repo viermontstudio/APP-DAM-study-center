@@ -1,0 +1,33 @@
+import model.Question;
+import model.Quiz;
+import service.AssetLoader;
+
+public class Main {
+    public static void main(String[] args){
+        System.out.println("Cargando el test de Sistemas Informáticos\n");
+
+        Quiz quiz = AssetLoader.loadQuizFromJson("si_ut01.json");
+
+         // 2. Comprobamos si la carga ha sido exitosa
+        if (quiz != null) {
+            System.out.println("✅ ¡Examen cargado correctamente!");
+            System.out.println("--------------------------------------------------");
+            System.out.println("Asignatura: " + quiz.getSubjectId());
+            System.out.println("Unidad: " + quiz.getUnitId());
+            System.out.println("Título: " + quiz.getTitle());
+            System.out.println("Total preguntas: " + quiz.getQuestions().size());
+            System.out.println("--------------------------------------------------\n");
+
+            // 3. Mostramos la primera pregunta como prueba de fuego
+            if (!quiz.getQuestions().isEmpty()) {
+                Question p1 = quiz.getQuestions().get(0);
+                System.out.println("PREGUNTA DE PRUEBA:");
+                System.out.println("• Enunciado: " + p1.getStatement());
+                System.out.println("• Opciones disponibles: " + p1.getOptions());
+                System.out.println("• Explicación: " + p1.getExplanation());
+            }
+        } else {
+            System.out.println("No se pudo cargar el archivo. Comprueba que está dentro de src/.");
+        }
+    }
+}
