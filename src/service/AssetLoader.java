@@ -18,32 +18,32 @@ public class AssetLoader {
 
         // Control de errores por si el archivo no existe o está dañado
         try {
-            // 1. Buscamos el archivo dentro de la carpeta de recursos (src/)
+            // Buscamos el archivo dentro de la carpeta de recursos (src/)
             InputStream inputStream = AssetLoader.class.getClassLoader().getResourceAsStream(resourcePath);
 
-            // 2. Si no encuentra el archivo, mostramos un aviso y salimos
+            // Si no encuentra el archivo, mostramos un aviso y salimos
             if (inputStream == null) {
                 System.err.println("No se encontró el archivo en src/: " + resourcePath);
                 return null;
             }
 
-            // 3. Convertimos los bytes en texto legible UTF-8
+            // Convertimos los bytes en texto legible UTF-8
             InputStreamReader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);
 
-            // 4. Creamos una instancia de Gson
+            // Creamos una instancia de Gson
             Gson gson = new Gson();
 
-            // 5. Gson lee el texto del archivo y lo transforma en nuestro objeto Quiz
+            // Gson lee el texto del archivo y lo transforma en nuestro objeto Quiz
             Quiz quiz = gson.fromJson(reader, Quiz.class);
 
-            // 6. Cerramos el lector del archivo
+            // Cerramos el lector del archivo
             reader.close();
 
-            // 7. Devolvemos el test ya cargado en memoria
+            // Devolvemos el test ya cargado en memoria
             return quiz;
 
         } catch (Exception e) {
-            System.err.println("❌ Error al procesar el archivo JSON: " + e.getMessage());
+            System.err.println("Error al procesar el archivo JSON: " + e.getMessage());
             e.printStackTrace();
             return null;
         }

@@ -19,15 +19,8 @@ public class Question {
     }
 
     // Constructor completo (para crear una pregunta y meterle los datos)
-    public Question(
-            String id,
-            String statement,
-            String imageAsset,
-            boolean hasCode,
-            List<String> options,
-            int correctAnswer,
-            String explanation,
-            String summaryRef) {
+    public Question(String id, String statement, String imageAsset, boolean hasCode,
+            List<String> options, int correctAnswer, String explanation, String summaryRef) {
         this.id = id;
         this.statement = statement;
         this.imageAsset = imageAsset;
@@ -43,8 +36,8 @@ public class Question {
         return selectedOption == this.correctAnswer;
     }
 
-    // Métodos Getters y Setters para leer y modificar las variables desde fuera de
-    // la clase
+    /* Métodos Getters y Setters para leer y modificar las variables
+    desde fuera de la clase */
     public String getId() {
         return id;
     }

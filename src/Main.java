@@ -1,14 +1,25 @@
+import model.Manifest;
 import model.Question;
 import model.Quiz;
 import service.AssetLoader;
 
 public class Main {
+
     public static void main(String[] args){
+
+        // Carga el catálogo de unidades disponibles (manifest.json)
+        Manifest manifest = AssetLoader.loadManifestFromJson("manifest.json");
+        System.out.println("Cargando el catálogo de asignaturas...\n");
+
+        if (manifest == null){
+            System.out.println("Error: No se pudo cargar el archivo manifest.json");
+        }
+
         System.out.println("Cargando el test de Sistemas Informáticos\n");
 
-        Quiz quiz = AssetLoader.loadQuizFromJson("si_ut01.json");
+        Quiz quiz = AssetLoader.loadQuizFromJson("sample_quiz.json");
 
-         // 2. Comprobamos si la carga ha sido exitosa
+         // Comprobamos si la carga ha sido exitosa
         if (quiz != null) {
             System.out.println("✅ ¡Examen cargado correctamente!");
             System.out.println("--------------------------------------------------");
@@ -18,7 +29,7 @@ public class Main {
             System.out.println("Total preguntas: " + quiz.getQuestions().size());
             System.out.println("--------------------------------------------------\n");
 
-            // 3. Mostramos la primera pregunta como prueba de fuego
+            // Mostramos la primera pregunta como comprobación de que funciona
             if (!quiz.getQuestions().isEmpty()) {
                 Question p1 = quiz.getQuestions().get(0);
                 System.out.println("PREGUNTA DE PRUEBA:");
