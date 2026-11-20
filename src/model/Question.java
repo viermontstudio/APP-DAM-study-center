@@ -2,42 +2,42 @@ package model;
 
 import java.util.List;
 
+// Clase que representa la ficha de una pregunta individual del examen
 public class Question {
 
     // Variables privadas con los datos necesarios para cada pregunta del test
-    private String id;
-    private String statement;
-    private String imageAsset;
-    private boolean hasCode;
-    private List<String> options;
-    private int correctAnswer;
-    private String explanation;
-    private String summaryRef; // Guarda la sección del resumen donde explica la pregunta
+    private String id;               // Identificador único de la pregunta (ej. PREG_SI_UT01_001)
+    private String statement;        // Enunciado completo de la pregunta
+    private List<String> options;    // Lista con las 4 opciones de respuesta [a, b, c, d]
+    private int answerIndex;         // Índice entero de la respuesta correcta (0 para a, 1 para b, 2 para c, 3 para d)
+    private String explanation;      // Explicación técnica detallada de la respuesta correcta
+    private String imageAsset;       // Ruta opcional a una imagen complementaria (ej. img/ut01_cpu.png)
+    private boolean hasCode;         // Indica si el enunciado contiene código y requiere fuente monoespaciada
+    private boolean isFavorite;      // Marcador para que el usuario pueda repasar esta pregunta más adelante
+    private String availableFrom;    // Fecha ISO (YYYY-MM-DD) para desbloqueo automático de la pregunta
 
-    // Constructor vacío (lo pide la librería JSON para poder leer el archivo)
+    // Constructor vacío (lo exige la librería Gson para leer los archivos JSON)
     public Question() {
     }
 
-    // Constructor completo (para crear una pregunta y meterle los datos)
-    public Question(String id, String statement, String imageAsset, boolean hasCode,
-            List<String> options, int correctAnswer, String explanation, String summaryRef) {
+    // Constructor completo para crear una pregunta con todos sus datos en memoria
+    public Question(String id, String statement, List<String> options, int answerIndex, 
+                    String explanation, String imageAsset, boolean hasCode, 
+                    boolean isFavorite, String availableFrom) {
         this.id = id;
         this.statement = statement;
+        this.options = options;
+        this.answerIndex = answerIndex;
+        this.explanation = explanation;
         this.imageAsset = imageAsset;
         this.hasCode = hasCode;
-        this.options = options;
-        this.correctAnswer = correctAnswer;
-        this.explanation = explanation;
-        this.summaryRef = summaryRef;
+        this.isFavorite = isFavorite;
+        this.availableFrom = availableFrom;
     }
 
-    // Comprueba si la opción elegida es la correcta
-    public boolean isCorrect(int selectedOption) {
-        return selectedOption == this.correctAnswer;
-    }
+    /* Getters y Setters para leer y modificar las variables privadas
+       desde fuera de la clase */
 
-    /* Métodos Getters y Setters para leer y modificar las variables
-    desde fuera de la clase */
     public String getId() {
         return id;
     }
@@ -52,6 +52,30 @@ public class Question {
 
     public void setStatement(String statement) {
         this.statement = statement;
+    }
+
+    public List<String> getOptions() {
+        return options;
+    }
+
+    public void setOptions(List<String> options) {
+        this.options = options;
+    }
+
+    public int getAnswerIndex() {
+        return answerIndex;
+    }
+
+    public void setAnswerIndex(int answerIndex) {
+        this.answerIndex = answerIndex;
+    }
+
+    public String getExplanation() {
+        return explanation;
+    }
+
+    public void setExplanation(String explanation) {
+        this.explanation = explanation;
     }
 
     public String getImageAsset() {
@@ -70,35 +94,19 @@ public class Question {
         this.hasCode = hasCode;
     }
 
-    public List<String> getOptions() {
-        return options;
+    public boolean isFavorite() {
+        return isFavorite;
     }
 
-    public void setOptions(List<String> options) {
-        this.options = options;
+    public void setFavorite(boolean favorite) {
+        isFavorite = favorite;
     }
 
-    public int getCorrectAnswer() {
-        return correctAnswer;
+    public String getAvailableFrom() {
+        return availableFrom;
     }
 
-    public void setCorrectAnswer(int correctAnswer) {
-        this.correctAnswer = correctAnswer;
-    }
-
-    public String getExplanation() {
-        return explanation;
-    }
-
-    public void setExplanation(String explanation) {
-        this.explanation = explanation;
-    }
-
-    public String getSummaryRef() {
-        return summaryRef;
-    }
-
-    public void setSummaryRef(String summaryRef) {
-        this.summaryRef = summaryRef;
+    public void setAvailableFrom(String availableFrom) {
+        this.availableFrom = availableFrom;
     }
 }
