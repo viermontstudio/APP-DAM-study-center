@@ -1,53 +1,74 @@
 package model;
 
-import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Student implements Serializable {
-    private String studentId;
+/**
+ * Perfil del estudiante y mapa de progreso acumulado.
+ * Ubicación: src/model/Student.java
+ */
+public class Student {
     private String name;
-    private Map<String, UserAnswer> progressMap;
+    private int totalTestsCompleted;
+    private Map<String, Double> moduleAverages;
+    private Map<String, Integer> moduleTestsCount;
 
     public Student() {
-        this.progressMap = new HashMap<>();
+        this("Estudiante DAM");
     }
 
-    // Constructor que acepta solo el nombre del alumno
     public Student(String name) {
-        this("ALU_" + System.currentTimeMillis(), name);
-    }
-
-    public Student(String studentId, String name) {
-        this.studentId = studentId;
         this.name = name;
-        this.progressMap = new HashMap<>();
+        this.totalTestsCompleted = 0;
+        this.moduleAverages = new HashMap<>();
+        this.moduleTestsCount = new HashMap<>();
     }
 
-    public UserAnswer getOrCreateAnswer(String questionId) {
-        if (progressMap == null) {
-            progressMap = new HashMap<>();
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public int getTotalTestsCompleted() {
+        return totalTestsCompleted;
+    }
+
+    public void setTotalTestsCompleted(int totalTestsCompleted) {
+        this.totalTestsCompleted = totalTestsCompleted;
+    }
+
+    public double getGlobalAverageScore() {
+        if (moduleAverages == null || moduleAverages.isEmpty()) return 0.0;
+        double sum = 0.0;
+        for (double avg : moduleAverages.values()) {
+            sum += avg;
         }
-        return progressMap.computeIfAbsent(questionId, UserAnswer::new);
+        return sum / moduleAverages.size();
     }
 
-    // Alias para Main.java
-    public UserAnswer getOrCreateAnswerHistory(String questionId) {
-        return getOrCreateAnswer(questionId);
+    public double getModuleAverage(String moduleId) {
+        if (moduleAverages == null || !moduleAverages.containsKey(moduleId)) return 0.0;
+        return moduleAverages.get(moduleId);
     }
 
-    public void recordQuestionResult(String questionId, boolean isCorrect, String cbmLevel) {
-        UserAnswer answer = getOrCreateAnswer(questionId);
-        answer.recordAnswer(isCorrect, cbmLevel);
+    public void addTestScore(String moduleId, double score) {
+        this.totalTestsCompleted++;
+        double currentAvg = getModuleAverage(moduleId);
+        int count = moduleTestsCount.getOrDefault(moduleId, 0);
+
+        double newAvg = ((currentAvg * count) + score) / (count + 1);
+        moduleTestsCount.put(moduleId, count + 1);
+        moduleAverages.put(moduleId, newAvg);
     }
 
-    public Map<String, UserAnswer> getProgressMap() {
-        if (progressMap == null) {
-            progressMap = new HashMap<>();
-        }
-        return progressMap;
+    public Map<String, Double> getModuleAverages() {
+        return moduleAverages;
     }
 
-    public String getName() { return name; }
-    public String getStudentId() { return studentId; }
+    public void setModuleAverages(Map<String, Double> moduleAverages) {
+        this.moduleAverages = moduleAverages;
+    }
 }
