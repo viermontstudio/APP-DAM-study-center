@@ -1,96 +1,89 @@
 package service;
 
-import model.Manifest;
-import model.ModuleInfo;
 import model.Student;
-import model.UserAnswer;
-import ui.StatsUI;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
+/**
+ * Servicio de soporte para el cálculo de diagnósticos, cobertura global del ciclo DAM
+ * y estadísticas avanzadas para la Diana Radial (100% ASCII).
+ * Ubicación: src/service/StudyAnalytics.java
+ */
 public class StudyAnalytics {
 
-    public static double calculateCbmScore(boolean isCorrect, String cbmLevel) {
-        String level = cbmLevel != null ? cbmLevel.toUpperCase() : "C1";
-        if (isCorrect) {
-            return switch (level) {
-                case "C1" -> 3.0;
-                case "C2" -> 2.0;
-                case "C3" -> 1.0;
-                default   -> 1.0;
-            };
-        } else {
-            return switch (level) {
-                case "C1" -> -2.0;
-                case "C2" -> -1.0;
-                case "C3" -> 0.0;
-                default   -> 0.0;
-            };
+    // Lista oficial de los 13 módulos formativos del ciclo DAM (1º y 2º curso)
+    public static final String[] MODULE_IDS = {
+        "SI", "ED", "BD", "PR", "LM", "IPE", "ING",
+        "AD", "DI", "PMDM", "SGE", "IPE2", "PROY"
+    };
+
+    public static final String[] MODULE_NAMES = {
+        "Sistemas Informáticos", "Entornos de Desarrollo", "Bases de Datos", "Programación",
+        "Lenguajes de Marcas", "Itinerario Emp. I", "Inglés Técnico",
+        "Acceso a Datos", "Desarrollo Interfaces", "Prog. Multimedia y Móvil",
+        "Sist. Gestión Empresarial", "Itinerario Emp. II", "Proyecto DAM"
+    };
+
+    /**
+     * Total aproximado de preguntas del banco completo del ciclo DAM (estimación para cobertura).
+     */
+    public static final int ESTIMATED_TOTAL_CYCLE_QUESTIONS = 300;
+
+    /**
+     * Calcula el porcentaje de dominio medio para cada uno de los 13 módulos.
+     */
+    public static Map<String, Double> calculateRadarScores(Student student) {
+        Map<String, Double> scores = new LinkedHashMap<>();
+        if (student == null) {
+            for (String mod : MODULE_IDS) scores.put(mod, 0.0);
+            return scores;
         }
+
+        for (String mod : MODULE_IDS) {
+            double avg = student.getModuleAverage(mod);
+            scores.put(mod, avg);
+        }
+        return scores;
     }
 
-    public static String getCbmDiagnosis(boolean isCorrect, String cbmLevel) {
-        String level = cbmLevel != null ? cbmLevel.toUpperCase() : "C1";
-        if (isCorrect) {
-            return switch (level) {
-                case "C1" -> "Acierto con alta seguridad (+3.0 pts) - Concepto consolidado";
-                case "C2" -> "Acierto con seguridad media (+2.0 pts)";
-                case "C3" -> "Acierto por intuición / duda (+1.0 pt) - Conviene afianzar teoría";
-                default   -> "Acierto registrado";
-            };
-        } else {
-            return switch (level) {
-                case "C1" -> "FALSA CONFIANZA (-2.0 pts) - Error en concepto asumido como seguro";
-                case "C2" -> "Error en certeza media (-1.0 pt)";
-                case "C3" -> "Duda asumida (0.0 pts) - Sin penalización extrema";
-                default   -> "Error registrado";
-            };
-        }
+    /**
+     * Devuelve el título del Perfil de Alumno en función del rendimiento global.
+     */
+    public static String getStudentRankTitle(double globalAverage) {
+        if (globalAverage >= 9.0) return "Tecnico Superior DAM (Excelencia)";
+        if (globalAverage >= 8.0) return "Desarrollador Avanzado DAM";
+        if (globalAverage >= 6.5) return "Tecnico en Progreso";
+        if (globalAverage >= 5.0) return "Iniciado en Desarrollo";
+        return "Aspirante DAM";
     }
 
-    public static List<StatsUI.ModuleStats> calculateAllModuleStats(Student student) {
-        List<ModuleInfo> catalog = Manifest.getOfficialCatalog();
-        List<StatsUI.ModuleStats> result = new ArrayList<>();
-        Map<String, UserAnswer> progress = student != null ? student.getProgressMap() : null;
+    /**
+     * Calcula el porcentaje real de cobertura del ciclo basado en las preguntas únicas respondidas.
+     */
+    public static double calculateRealCycleCoverage(Student student) {
+        if (student == null || student.getUserAnswers() == null || student.getUserAnswers().isEmpty()) {
+            return 0.0;
+        }
+        int uniqueAnswered = student.getUserAnswers().size();
+        double coverage = ((double) uniqueAnswered / ESTIMATED_TOTAL_CYCLE_QUESTIONS) * 100.0;
+        return Math.min(100.0, Math.max(0.0, coverage));
+    }
 
-        int[] defaultTotals = {210, 150, 200, 250, 120, 100, 100, 180, 160, 140, 150, 100, 100};
-        int idxMod = 0;
-
-        for (ModuleInfo mod : catalog) {
-            int totalQ = defaultTotals[idxMod % defaultTotals.length];
-            int course = (idxMod < 7) ? 1 : 2;
-            idxMod++;
-
-            int answered = 0, correct = 0, mastered = 0, inProgress = 0, inReview = 0;
-
-            if (progress != null) {
-                for (Map.Entry<String, UserAnswer> entry : progress.entrySet()) {
-                    String qId = entry.getKey().toUpperCase();
-                    String mId = mod.getId().toUpperCase();
-
-                    if (qId.contains("_" + mId + "_") || qId.startsWith(mId + "_") || qId.contains(mId)) {
-                        UserAnswer ans = entry.getValue();
-                        if (ans.getTimesExposed() > 0) answered++;
-                        if (ans.getTimesCorrect() > 0) correct++;
-
-                        if (ans.isMastered()) {
-                            mastered++;
-                        } else if (ans.getTimesCorrect() > 0 && ans.getStreak() < 6) {
-                            inProgress++;
-                        } else if (ans.getTimesIncorrect() > 0 || "C3".equalsIgnoreCase(ans.getLastCbmLevel())) {
-                            inReview++;
-                        }
-                    }
-                }
+    /**
+     * Genera la barra visual de 20 segmentos ASCII ([# # - - ...]).
+     */
+    public static String getProgressBar20Segments(double percentage) {
+        int filled = (int) Math.round((percentage / 100.0) * 20);
+        filled = Math.max(0, Math.min(20, filled));
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < 20; i++) {
+            if (i < filled) {
+                sb.append("#");
+            } else {
+                sb.append("-");
             }
-
-            result.add(new StatsUI.ModuleStats(
-                    mod.getId(), mod.getName(), course, totalQ,
-                    answered, correct, mastered, inProgress, inReview
-            ));
         }
-        return result;
+        sb.append("]");
+        return sb.toString();
     }
 }

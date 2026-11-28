@@ -11,7 +11,7 @@ import java.util.*;
 
 /**
  * Interfaz de consola (CLI) para DAM Study Center.
- * Incluye parsers flexibles, renderizado UTF-8, guía de certezas y Menú de Cierre/Repaso Teórico.
+ * Formateo limpio 100% ASCII y navegación consistente (0 para salir/volver en cualquier pantalla).
  * Ubicación: src/ui/ConsoleUI.java
  */
 public class ConsoleUI {
@@ -21,8 +21,8 @@ public class ConsoleUI {
      */
     public static void printHeader() {
         System.out.println("======================================================================");
-        System.out.println("   📱 DAM STUDY CENTER v12.0 -- CENTRO DE AUTOEVALUACIÓN Y DIAGNÓSTICO");
-        System.out.println("   Desarrollo de Aplicaciones Multiplataforma | Jobie FP / Viermont Studio");
+        System.out.println("   DAM STUDY CENTER -- CENTRO DE AUTOEVALUACIÓN Y DIAGNÓSTICO");
+        System.out.println("   Desarrollo de Aplicaciones Multiplataforma | Viermont Studio");
         System.out.println("======================================================================");
     }
 
@@ -31,31 +31,27 @@ public class ConsoleUI {
      */
     public static void printCbmGuide() {
         System.out.println("\n======================================================================");
-        System.out.println(" ℹ️  GUÍA DE RESPUESTA Y NIVELES DE CERTEZA");
+        System.out.println(" GUÍA DE RESPUESTA Y NIVELES DE CERTEZA");
         System.out.println(" --------------------------------------------------------------------");
         System.out.println(" Introduce la Letra (A, B, C, D) seguido del");
         System.out.println(" Nivel de Seguridad que tienes en dar la respuesta correcta (1, 2 o 3):");
         System.out.println();
-        System.out.println("   • 1 = Alta Seguridad   (Ej: B1, A1) -> +3.0 pts acierto / -2.0 fallo");
-        System.out.println("   • 2 = Seguridad Media  (Ej: B2, A2) -> +2.0 pts acierto / -1.0 fallo");
-        System.out.println("   • 3 = Duda / Intuición (Ej: C3, A3) -> +1.0 pt acierto  /  0.0 fallo");
+        System.out.println("   * 1 = Alta Seguridad   (Ej: B1, A1) -> +3.0 pts acierto / -2.0 fallo");
+        System.out.println("   * 2 = Seguridad Media  (Ej: B2, A2) -> +2.0 pts acierto / -1.0 fallo");
+        System.out.println("   * 3 = Duda / Intuición (Ej: C3, A3) -> +1.0 pt acierto  /  0.0 fallo");
         System.out.println();
         System.out.println(" * Si solo pones la letra (ej: 'B'), se asigna Seguridad Alta (1) por defecto.");
-        System.out.println(" * Escribe '0' o 'Q' en cualquier momento para guardar y salir.");
+        System.out.println(" * Escribe '0', 'Q' o 'salir' en cualquier momento para cancelar y salir.");
         System.out.println("======================================================================\n");
     }
 
     /**
      * Parsea la entrada flexible del usuario para seleccionar unidades (ej: "1", "1-3", "1, 3, 5").
-     *
-     * @param input Expresión introducida por el usuario.
-     * @param maxUnits Número total de unidades disponibles.
-     * @return Lista de índices de 1 a N seleccionados.
      */
     public static List<Integer> parseUnitSelection(String input, int maxUnits) {
         List<Integer> result = new ArrayList<>();
-        if (input == null || input.trim().isEmpty()) {
-            return result; // Lista vacía indica "Todas las disponibles"
+        if (input == null || input.trim().isEmpty() || "0".equals(input.trim())) {
+            return result;
         }
 
         String clean = input.replaceAll("(?i)UT", "").trim();
@@ -86,31 +82,22 @@ public class ConsoleUI {
         return result;
     }
 
-    /**
-     * Configura el número de preguntas para el modo Simulacro (con Scanner).
-     */
     public static int promptForSimulacroQuestions(Scanner scanner) {
-        System.out.print("> Número de preguntas para el Simulacro [Por defecto: 40]: ");
+        System.out.print("> Número de preguntas para el Simulacro [Por defecto: 40, '0' para cancelar]: ");
         String input = scanner.nextLine().trim();
         if (input.isEmpty()) return 40;
         try {
             int q = Integer.parseInt(input);
-            return Math.max(1, q);
+            return q;
         } catch (NumberFormatException e) {
             return 40;
         }
     }
 
-    /**
-     * Sobrecarga sin parámetros para llamadas existentes desde Main.java.
-     */
     public static int promptForSimulacroQuestions() {
         return promptForSimulacroQuestions(new Scanner(System.in));
     }
 
-    /**
-     * Configura el tiempo límite en minutos para el modo Simulacro (con Scanner).
-     */
     public static int promptForSimulacroTime(Scanner scanner) {
         System.out.print("> Tiempo límite en minutos [Por defecto: 60 min]: ");
         String input = scanner.nextLine().trim();
@@ -123,17 +110,10 @@ public class ConsoleUI {
         }
     }
 
-    /**
-     * Sobrecarga sin parámetros para llamadas existentes desde Main.java.
-     */
     public static int promptForSimulacroTime() {
         return promptForSimulacroTime(new Scanner(System.in));
     }
 
-    /**
-     * Parsea la respuesta del alumno (opción + nivel de certeza).
-     * Ejemplo: "B1", "b 1", "B-2", "c" -> Entry(opcionIndex, "C1" | "C2" | "C3")
-     */
     public static Map.Entry<Integer, String> parseCbmResponse(String input) {
         if (input == null || input.trim().isEmpty()) {
             return new AbstractMap.SimpleEntry<>(0, "C1");
@@ -159,8 +139,7 @@ public class ConsoleUI {
     }
 
     /**
-     * 📊 Menú Final de Resultados y Repaso Teórico de la Partida.
-     * Permite revisar individualmente los resúmenes en GitHub sin cerrar la app.
+     * Menú Final de Resultados y Repaso Teórico de la Partida.
      */
     public static void renderPostTestMenu(Scanner scanner, Student student, ModuleInfo module, 
                                          List<Question> questions, Map<String, Boolean> userResults, 
@@ -170,38 +149,29 @@ public class ConsoleUI {
 
         while (inPostMenu) {
             System.out.println("\n======================================================================");
-            System.out.println("            📊 MENÚ DE FINALIZACIÓN Y REPASO DE PARTIDA");
+            System.out.println("            MENÚ DE FINALIZACIÓN Y REPASO DE PARTIDA");
             System.out.println("======================================================================");
-            System.out.println(" [ 1 ] 📖 Ver resúmenes teóricos en GitHub de tus puntos de duda/fallo");
-            System.out.println(" [ 2 ] 🏠 Volver al Menú Principal de la Aplicación");
-            System.out.println(" [ 0 ] ❌ Salir de DAM Study Center");
+            System.out.println(" [ 1 ] Ver resúmenes teóricos en GitHub de tus puntos de duda/fallo");
+            System.out.println(" [ 0 ] Volver al Menú Principal");
             System.out.println("======================================================================");
-            System.out.print("> Selecciona una opción (0-2): ");
+            System.out.print("> Selecciona una opción (0-1): ");
 
             String option = scanner.nextLine().trim();
 
             switch (option) {
                 case "1" -> showGitHubReviewSubmenu(scanner, module, questions, userResults, userCbmLevels);
-                case "2" -> {
+                case "0", "" -> {
                     System.out.println("\n[OK] Volviendo al Menú Principal...");
                     inPostMenu = false;
                 }
-                case "0" -> {
-                    System.out.println("\n[!] ¡Hasta pronto, " + student.getName() + "! Guardando sesión...");
-                    System.exit(0);
-                }
-                default -> System.out.println("[!] Opción no válida. Por favor, introduce 1, 2 o 0.");
+                default -> System.out.println("[!] Opción no válida. Por favor, introduce 1 o 0.");
             }
         }
     }
 
-    /**
-     * Submenú interactivo para listar y abrir las secciones del resumen en GitHub bajo demanda.
-     */
     private static void showGitHubReviewSubmenu(Scanner scanner, ModuleInfo module, List<Question> questions,
                                                 Map<String, Boolean> userResults, Map<String, String> userCbmLevels) {
         
-        // Filtrar preguntas con fallo o duda (C3)
         List<Question> reviewQuestions = new ArrayList<>();
         for (Question q : questions) {
             Boolean correct = userResults.get(q.getId());
@@ -214,7 +184,7 @@ public class ConsoleUI {
 
         if (reviewQuestions.isEmpty()) {
             System.out.println("\n======================================================================");
-            System.out.println("🎉 ¡EXCELENTE TRABAJO! No tienes dudas ni fallos que repasar en este test.");
+            System.out.println("¡EXCELENTE TRABAJO! No tienes dudas ni fallos que repasar en este test.");
             System.out.println("======================================================================");
             System.out.println("Pulsa Enter para volver...");
             scanner.nextLine();
@@ -224,7 +194,7 @@ public class ConsoleUI {
         boolean inReviewList = true;
         while (inReviewList) {
             System.out.println("\n----------------------------------------------------------------------");
-            System.out.println("       📖 PUNTOS DE REPASO TEÓRICO EN GITHUB (" + reviewQuestions.size() + " temas)");
+            System.out.println("       PUNTOS DE REPASO TEÓRICO EN GITHUB (" + reviewQuestions.size() + " temas)");
             System.out.println("----------------------------------------------------------------------");
 
             for (int i = 0; i < reviewQuestions.size(); i++) {
@@ -237,7 +207,7 @@ public class ConsoleUI {
                 System.out.println(" [" + (i + 1) + "] " + status + " " + q.getStatement() + anchorStr);
             }
 
-            System.out.println("\n [ 0 ] ⬅️ Volver al menú anterior");
+            System.out.println("\n [ 0 ] Volver al menú anterior");
             System.out.println("----------------------------------------------------------------------");
             System.out.print("> Elige el número de pregunta para abrir su resumen en GitHub (1-" + reviewQuestions.size() + " o 0): ");
 
@@ -258,12 +228,12 @@ public class ConsoleUI {
 
                     String url = UrlHelper.buildSummaryUrl(moduleFolder, unitFolder, summaryFile, selectedQ);
 
-                    System.out.println("\n[🔗] Generando enlace directo:");
-                    System.out.println("     " + url);
+                    System.out.println("\n[*] Generando enlace directo:");
+                    System.out.println("    " + url);
 
                     openWebBrowser(url);
 
-                    System.out.println("\n[✓] El enlace ha sido generado. Puedes volver a la consola cuando desees.");
+                    System.out.println("\n[OK] El enlace ha sido generado. Puedes volver a la consola cuando desees.");
                 } else {
                     System.out.println("[!] Número fuera de rango.");
                 }
@@ -273,23 +243,19 @@ public class ConsoleUI {
         }
     }
 
-    /**
-     * Intenta abrir el navegador por defecto con la URL generada.
-     */
     public static void openWebBrowser(String url) {
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 Desktop.getDesktop().browse(new URI(url));
-                System.out.println("[🚀] Abriendo la sección del resumen en tu navegador predeterminado...");
+                System.out.println("[->] Abriendo la sección del resumen en tu navegador predeterminado...");
             } else {
-                System.out.println("[ℹ️] Copia y pega el enlace anterior en tu navegador para ver la teoría.");
+                System.out.println("[i] Copia y pega el enlace anterior en tu navegador para ver la teoría.");
             }
         } catch (Exception e) {
-            System.out.println("[ℹ️] Copia y pega el enlace anterior en tu navegador para ver la teoría.");
+            System.out.println("[i] Copia y pega el enlace anterior en tu navegador para ver la teoría.");
         }
     }
 
-    // Auxiliares de rutas para GitHub
     private static String getModuleFolder(String moduleId) {
         if (moduleId == null) return "01-sistemas-informaticos";
         return switch (moduleId.toUpperCase()) {

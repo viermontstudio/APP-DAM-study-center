@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Perfil del estudiante y mapa de progreso acumulado.
+ * Perfil del estudiante y mapa de progreso acumulado (incluye mapa por ID de pregunta).
  * Ubicación: src/model/Student.java
  */
 public class Student {
@@ -12,6 +12,7 @@ public class Student {
     private int totalTestsCompleted;
     private Map<String, Double> moduleAverages;
     private Map<String, Integer> moduleTestsCount;
+    private Map<String, UserAnswer> userAnswers;
 
     public Student() {
         this("Estudiante DAM");
@@ -22,6 +23,7 @@ public class Student {
         this.totalTestsCompleted = 0;
         this.moduleAverages = new HashMap<>();
         this.moduleTestsCount = new HashMap<>();
+        this.userAnswers = new HashMap<>();
     }
 
     public String getName() {
@@ -64,11 +66,31 @@ public class Student {
         moduleAverages.put(moduleId, newAvg);
     }
 
+    public void recordQuestionAnswer(String questionId, boolean isCorrect, String cbmLevel) {
+        if (userAnswers == null) {
+            userAnswers = new HashMap<>();
+        }
+        UserAnswer record = userAnswers.getOrDefault(questionId, new UserAnswer(questionId));
+        record.recordAnswer(isCorrect, cbmLevel);
+        userAnswers.put(questionId, record);
+    }
+
     public Map<String, Double> getModuleAverages() {
         return moduleAverages;
     }
 
     public void setModuleAverages(Map<String, Double> moduleAverages) {
         this.moduleAverages = moduleAverages;
+    }
+
+    public Map<String, UserAnswer> getUserAnswers() {
+        if (userAnswers == null) {
+            userAnswers = new HashMap<>();
+        }
+        return userAnswers;
+    }
+
+    public void setUserAnswers(Map<String, UserAnswer> userAnswers) {
+        this.userAnswers = userAnswers;
     }
 }

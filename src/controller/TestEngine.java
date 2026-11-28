@@ -4,68 +4,88 @@ import model.Question;
 import model.Student;
 import model.UserAnswer;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 
-// Motor encargado de aplicar el algoritmo de priorización en 7 niveles y preparar las preguntas
+/**
+ * Motor de barajado y selección inteligente de preguntas basado en 7 niveles de prioridad.
+ * Elimina puntos ciegos y garantiza la cobertura completa del temario.
+ * Ubicación: src/controller/TestEngine.java
+ */
 public class TestEngine {
 
-    // Método principal que ordena las preguntas del cuestionario usando la jerarquía estricta CBM
-    public static List<Question> prioritizeQuestions(List<Question> rawQuestions, Student student, int limit) {
-        // Creamos una copia de la lista para no modificar la original
-        List<Question> sorted = new ArrayList<>(rawQuestions);
-
-        // Ordenamos las preguntas comparando el nivel de prioridad asignado a cada una (del nivel 1 al 7)
-        sorted.sort(Comparator.comparingInt(q -> getPriorityLevel(q, student)));
-
-        // Si el usuario ha solicitado un límite menor de preguntas, cortamos la lista
-        if (limit > 0 && limit < sorted.size()) {
-            return sorted.subList(0, limit);
+    /**
+     * Ordena y selecciona un subconjunto de preguntas aplicando el algoritmo de 7 prioridades.
+     *
+     * @param questions Lista completa de preguntas disponibles en la UT o Módulo.
+     * @param student Perfil del estudiante con su historial de respuestas.
+     * @param limit Número máximo de preguntas solicitadas para la partida.
+     * @return Lista de preguntas optimizadas para el máximo rendimiento de estudio.
+     */
+    public static List<Question> selectPrioritizedQuestions(List<Question> questions, Student student, int limit) {
+        if (questions == null || questions.isEmpty()) {
+            return new ArrayList<>();
         }
 
-        return sorted;
-    }
+        Map<String, UserAnswer> history = (student != null && student.getUserAnswers() != null) 
+                                         ? student.getUserAnswers() 
+                                         : new HashMap<>();
 
-    // Asigna el nivel numérico de prioridad (1 a 7) según la historia CBM de la pregunta para el alumno
-    private static int getPriorityLevel(Question q, Student student) {
-        UserAnswer history = student.getProgressMap().get(q.getId());
+        // Listas para clasificar las preguntas en los 7 niveles de prioridad
+        List<Question> level1NoVistas = new ArrayList<>();
+        List<Question> level2FallosAltaSeguridad = new ArrayList<>();
+        List<Question> level3FallosEstandar = new ArrayList<>();
+        List<Question> level4DudasFalladas = new ArrayList<>();
+        List<Question> level5DudasAcertadas = new ArrayList<>();
+        List<Question> level6PocoExpuestas = new ArrayList<>();
+        List<Question> level7Dominadas = new ArrayList<>();
 
-        // Prioridad 1: Preguntas No Vistas (timesExposed == 0)
-        if (history == null || history.getTimesExposed() == 0) {
-            return 1;
+        for (Question q : questions) {
+            UserAnswer record = history.get(q.getId());
+
+            if (record == null || record.getTimesExposed() == 0) {
+                level1NoVistas.add(q);
+            } else {
+                int exposed = record.getTimesExposed();
+                int correct = record.getTimesCorrect();
+                int incorrect = record.getTimesIncorrect();
+                String lastCbm = record.getLastCbmLevel();
+
+                if (incorrect > 0 && ("C1".equalsIgnoreCase(lastCbm) || "C2".equalsIgnoreCase(lastCbm))) {
+                    level2FallosAltaSeguridad.add(q);
+                } else if (incorrect > 0 && !"C3".equalsIgnoreCase(lastCbm)) {
+                    level3FallosEstandar.add(q);
+                } else if (incorrect > 0 && "C3".equalsIgnoreCase(lastCbm)) {
+                    level4DudasFalladas.add(q);
+                } else if (correct > 0 && "C3".equalsIgnoreCase(lastCbm)) {
+                    level5DudasAcertadas.add(q);
+                } else if (exposed < 3) {
+                    level6PocoExpuestas.add(q);
+                } else {
+                    level7Dominadas.add(q);
+                }
+            }
         }
 
-        boolean lastCorrect = history.isLastWasCorrect();
-        String cbm = history.getLastCbmLevel();
-        if (cbm == null) cbm = "C1";
+        // Aleatorizar individualmente dentro de cada grupo para variabilidad
+        Collections.shuffle(level1NoVistas);
+        Collections.shuffle(level2FallosAltaSeguridad);
+        Collections.shuffle(level3FallosEstandar);
+        Collections.shuffle(level4DudasFalladas);
+        Collections.shuffle(level5DudasAcertadas);
+        Collections.shuffle(level6PocoExpuestas);
+        Collections.shuffle(level7Dominadas);
 
-        // Prioridad 2: Falladas con Alta Seguridad (Falsa Confianza C1 o C2) -> Desmantelar error grave
-        if (!lastCorrect && (cbm.equalsIgnoreCase("C1") || cbm.equalsIgnoreCase("C2"))) {
-            return 2;
-        }
+        // Concatenar respetando estrictamente la jerarquía del Nivel 1 al 7
+        List<Question> prioritizedList = new ArrayList<>();
+        prioritizedList.addAll(level1NoVistas);
+        prioritizedList.addAll(level2FallosAltaSeguridad);
+        prioritizedList.addAll(level3FallosEstandar);
+        prioritizedList.addAll(level4DudasFalladas);
+        prioritizedList.addAll(level5DudasAcertadas);
+        prioritizedList.addAll(level6PocoExpuestas);
+        prioritizedList.addAll(level7Dominadas);
 
-        // Prioridad 3: Falladas de otra forma (Falladas estándar)
-        if (!lastCorrect && !cbm.equalsIgnoreCase("C3")) {
-            return 3;
-        }
-
-        // Prioridad 4: Dudosas Falladas (C3 Incorrectas)
-        if (!lastCorrect && cbm.equalsIgnoreCase("C3")) {
-            return 4;
-        }
-
-        // Prioridad 5: Dudosas Acertadas (C3 Correctas) -> Requieren práctica para pasar a C1
-        if (lastCorrect && cbm.equalsIgnoreCase("C3")) {
-            return 5;
-        }
-
-        // Prioridad 6: Vistas pero menos veces (menos de 3 exposiciones)
-        if (history.getTimesExposed() < 3) {
-            return 6;
-        }
-
-        // Prioridad 7: Dominadas (acertadas repetidamente con C1/C2)
-        return 7;
+        int max = Math.min(limit, prioritizedList.size());
+        return new ArrayList<>(prioritizedList.subList(0, max));
     }
 }

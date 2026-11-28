@@ -1,3 +1,4 @@
+import controller.TestEngine;
 import model.*;
 import service.*;
 import ui.*;
@@ -5,7 +6,8 @@ import ui.*;
 import java.util.*;
 
 /**
- * Punto de entrada principal para DAM Study Center v12.0 (CLI).
+ * Punto de entrada principal para DAM Study Center (CLI).
+ * Muestra explícitamente la opción [ 0 ] Salir en cada pregunta para máxima claridad visual.
  * Ubicación: src/Main.java
  */
 public class Main {
@@ -31,11 +33,11 @@ public class Main {
 
         while (running) {
             ConsoleUI.printHeader();
-            System.out.println(" Bienvenido/a, " + student.getName() + " | DAM Study Center v12.0");
+            System.out.println(" Bienvenido/a, " + student.getName() + " | DAM Study Center");
             System.out.println("======================================================================");
-            System.out.println(" [ 1 ] 🚀 Iniciar Prueba / Seleccionar Módulo");
-            System.out.println(" [ 2 ] 📊 Ver Estadísticas y Diana Radial Global");
-            System.out.println(" [ 0 ] ❌ Salir de la Aplicación");
+            System.out.println(" [ 1 ] Iniciar Prueba / Seleccionar Módulo");
+            System.out.println(" [ 2 ] Ver Estadísticas y Diana Radial Global");
+            System.out.println(" [ 0 ] Salir de la Aplicación");
             System.out.println("======================================================================");
             System.out.print("> Elige una opción (0-2): ");
 
@@ -43,17 +45,26 @@ public class Main {
 
             switch (mainOption) {
                 case "1" -> runTestWorkflow(scanner, manifest, student, progressManager);
-                case "2" -> showGlobalStatistics(scanner, manifest, student);
+                case "2" -> StatsUI.renderRadarScreen(scanner, manifest, student, progressManager);
                 case "0" -> {
                     System.out.println("\n[!] Guardando progreso en 'progress.json'...");
                     progressManager.saveStudent(student);
-                    System.out.println("[✓] ¡Sesión guardada con éxito! ¡Hasta pronto, " + student.getName() + "!");
+                    System.out.println("[OK] ¡Sesión guardada con éxito! ¡Hasta pronto, " + student.getName() + "!");
                     running = false;
                 }
                 default -> System.out.println("[!] Opción no válida. Por favor, introduce 0, 1 o 2.");
             }
         }
         scanner.close();
+    }
+
+    private static boolean isExitCommand(String input) {
+        if (input == null) return false;
+        String clean = input.trim().toLowerCase();
+        return clean.equals("0") || clean.startsWith("0") || 
+               clean.equals("q") || clean.startsWith("q") ||
+               clean.equals("salir") || clean.equals("exit") || 
+               clean.equals("cancelar") || clean.equals("fin") || clean.equals("quit");
     }
 
     private static void runTestWorkflow(Scanner scanner, Manifest manifest, Student student, ProgressManager progressManager) {
@@ -64,18 +75,18 @@ public class Main {
         }
 
         System.out.println("\n======================================================================");
-        System.out.println("                  📚 SELECCIÓN DE MÓDULO FORMATIVO");
+        System.out.println("                  SELECCIÓN DE MÓDULO FORMATIVO");
         System.out.println("======================================================================");
         for (int i = 0; i < modules.size(); i++) {
             ModuleInfo m = modules.get(i);
             System.out.printf(" [ %d ] %s - %s (%d UTs)\n", (i + 1), m.getId(), m.getName(), m.getUnits().size());
         }
-        System.out.println(" [ 0 ] ⬅️ Cancelar y volver");
+        System.out.println(" [ 0 ] Cancelar y volver al menú principal");
         System.out.println("======================================================================");
-        System.out.print("> Elige un módulo (1-" + modules.size() + "): ");
+        System.out.print("> Elige un módulo (1-" + modules.size() + " o 0 para cancelar): ");
 
         String modInput = scanner.nextLine().trim();
-        if ("0".equals(modInput) || modInput.isEmpty()) return;
+        if ("0".equals(modInput) || isExitCommand(modInput)) return;
 
         int modIndex;
         try {
@@ -101,9 +112,14 @@ public class Main {
             System.out.printf("   UT%02d: %s [%s]\n", (i + 1), u.getTitle(), jsonName);
         }
         System.out.println("----------------------------------------------------------------------");
-        System.out.print("> Elige UTs (ej: '1', '1-3', '1,3,5' o Pulsa ENTER para todas): ");
+        System.out.print("> Elige UTs (ej: '1', '1-3', '1,3,5', '0' o ENTER para todas): ");
 
         String unitInput = scanner.nextLine().trim();
+        if ("0".equals(unitInput)) {
+            System.out.println("[OK] Selección cancelada.");
+            return;
+        }
+
         List<Integer> selectedUnitIndices = ConsoleUI.parseUnitSelection(unitInput, units.size());
 
         List<UnitInfo> targetUnits = new ArrayList<>();
@@ -121,8 +137,12 @@ public class Main {
             Quiz quiz = null;
 
             if (jsonFile != null && jsonFile.endsWith(".enc")) {
-                System.out.print("> 🔒 Introduce la clave para descifrar '" + jsonFile + "': ");
+                System.out.print("> [LOCK] Introduce la clave para descifrar '" + jsonFile + "' (o '0' para cancelar): ");
                 String password = scanner.nextLine().trim();
+                if ("0".equals(password) || isExitCommand(password)) {
+                    System.out.println("[OK] Operación cancelada.");
+                    return;
+                }
                 quiz = AssetLoader.loadQuizFromJson(jsonFile, password);
             } else if (jsonFile != null) {
                 quiz = AssetLoader.loadQuizFromJson(jsonFile);
@@ -139,15 +159,21 @@ public class Main {
         }
 
         System.out.println("\n======================================================================");
-        System.out.println("                     🎮 MODOS DE JUEGO");
+        System.out.println("                     MODOS DE JUEGO");
         System.out.println("======================================================================");
-        System.out.println(" [ 1 ] ⏱️  Simulacro de Examen (Evaluación cronometrada, feedback al final)");
-        System.out.println(" [ 2 ] 🏋️  Modo Entrenamiento (Feedback inmediato solo si fallas o dudas)");
-        System.out.println(" [ 3 ] 👨‍🏫 Modo Tutor (Explicación detallada tras cada pregunta)");
+        System.out.println(" [ 1 ] Simulacro de Examen (Evaluación cronometrada, feedback al final)");
+        System.out.println(" [ 2 ] Modo Entrenamiento (Feedback inmediato solo si fallas o dudas)");
+        System.out.println(" [ 3 ] Modo Tutor (Explicación detallada tras cada pregunta)");
+        System.out.println(" [ 0 ] Cancelar y volver");
         System.out.println("======================================================================");
-        System.out.print("> Elige modo (1-3) [Por defecto 1]: ");
+        System.out.print("> Elige modo (1-3 o 0 para cancelar) [Por defecto 1]: ");
 
         String modeInput = scanner.nextLine().trim();
+        if ("0".equals(modeInput)) {
+            System.out.println("[OK] Selección cancelada.");
+            return;
+        }
+
         GameMode mode = switch (modeInput) {
             case "2" -> GameMode.ENTRENAMIENTO;
             case "3" -> GameMode.TUTOR;
@@ -157,16 +183,18 @@ public class Main {
         int questionLimit = allQuestions.size();
         if (mode == GameMode.SIMULACRO) {
             int customLimit = ConsoleUI.promptForSimulacroQuestions(scanner);
+            if (customLimit <= 0) {
+                System.out.println("[OK] Cancelado.");
+                return;
+            }
             questionLimit = Math.min(customLimit, allQuestions.size());
-            Collections.shuffle(allQuestions);
         }
 
-        List<Question> activeQuestions = allQuestions.subList(0, questionLimit);
+        List<Question> activeQuestions = TestEngine.selectPrioritizedQuestions(allQuestions, student, questionLimit);
 
-        // Imprimir guía visual de respuesta y niveles de certeza
         ConsoleUI.printCbmGuide();
 
-        System.out.println("🚀 ¡Comenzando la prueba! (" + activeQuestions.size() + " preguntas cargadas)\n");
+        System.out.println("[*] ¡Comenzando la prueba! (" + activeQuestions.size() + " preguntas cargadas)\n");
 
         Map<String, Boolean> userResults = new LinkedHashMap<>();
         Map<String, String> userCbmLevels = new LinkedHashMap<>();
@@ -183,12 +211,14 @@ public class Main {
                 String optText = opts.get(j).replaceAll("(?i)^[a-d][)\\.]\\s*", "");
                 System.out.printf("  [ %c ] %s\n", label, optText);
             }
+            System.out.println("  --------------------------------------------------");
+            System.out.println("  [ 0 ] Finalizar y salir de la prueba ahora");
 
-            System.out.print("\n> Tu respuesta: ");
+            System.out.print("\n> Tu respuesta (Ej: B1, A2, C3 o '0' para salir): ");
             String ansInput = scanner.nextLine().trim();
 
-            if ("0".equalsIgnoreCase(ansInput) || "Q".equalsIgnoreCase(ansInput)) {
-                System.out.println("\n[!] Salida anticipada solicitada.");
+            if (isExitCommand(ansInput)) {
+                System.out.println("\n[!] Salida anticipada solicitada por el usuario.");
                 break;
             }
 
@@ -203,49 +233,35 @@ public class Main {
             if (isCorrect) correctCount++;
 
             if (mode == GameMode.TUTOR || (mode == GameMode.ENTRENAMIENTO && (!isCorrect || "C3".equals(cbmLevel)))) {
-                System.out.println(isCorrect ? "✅ ¡CORRECTO!" : "❌ INCORRECTO (Respuesta correcta: " + (char)('A' + q.getAnswerIndex()) + ")");
+                System.out.println(isCorrect ? "[+] CORRECTO" : "[-] INCORRECTO (Respuesta correcta: " + (char)('A' + q.getAnswerIndex()) + ")");
                 if (q.getExplanation() != null && !q.getExplanation().isEmpty()) {
-                    System.out.println("💡 Explicación: " + q.getExplanation());
+                    System.out.println("[!] Explicación: " + q.getExplanation());
                 }
             }
         }
 
-        // Opción A: Cálculo de nota sobre las preguntas efectivamente respondidas
         int totalAnswered = userResults.size();
-        double score = (totalAnswered == 0) ? 0.0 : ((double) correctCount / totalAnswered) * 10.0;
+
+        if (totalAnswered == 0) {
+            System.out.println("\n[OK] Prueba cancelada sin respuestas registradas. Volviendo al Menú Principal...\n");
+            return;
+        }
+
+        double score = ((double) correctCount / totalAnswered) * 10.0;
 
         System.out.println("\n======================================================================");
         if (totalAnswered < activeQuestions.size()) {
-            System.out.printf("   📊 INFORME PARCIAL: %d / %d respondidas (%d acertadas) | Nota: %.2f / 10\n",
+            System.out.printf("   INFORME PARCIAL: %d / %d respondidas (%d acertadas) | Nota: %.2f / 10\n",
                     totalAnswered, activeQuestions.size(), correctCount, score);
         } else {
-            System.out.printf("   📊 RESUMEN FINAL: %d / %d acertadas | Nota: %.2f / 10\n",
+            System.out.printf("   RESUMEN FINAL: %d / %d acertadas | Nota: %.2f / 10\n",
                     correctCount, activeQuestions.size(), score);
         }
         System.out.println("======================================================================");
 
-        progressManager.recordTestResult(student, selectedModule.getId(), score, userResults);
+        progressManager.recordTestResult(student, selectedModule.getId(), score, userResults, userCbmLevels);
         progressManager.saveStudent(student);
 
         ConsoleUI.renderPostTestMenu(scanner, student, selectedModule, activeQuestions, userResults, userCbmLevels);
-    }
-
-    private static void showGlobalStatistics(Scanner scanner, Manifest manifest, Student student) {
-        System.out.println("\n======================================================================");
-        System.out.println("             📊 ESTADÍSTICAS GLOBALES Y DIANA RADIAL");
-        System.out.println("======================================================================");
-        System.out.println(" Estudiante: " + student.getName());
-        System.out.println(" Pruebas realizadas: " + student.getTotalTestsCompleted());
-        System.out.printf(" Nota Media Global: %.2f / 10\n", student.getGlobalAverageScore());
-        System.out.println("----------------------------------------------------------------------");
-        System.out.println(" Desglose por módulos:");
-
-        for (ModuleInfo m : manifest.getModules()) {
-            double avg = student.getModuleAverage(m.getId());
-            System.out.printf("  • %-4s (%-35s): %.2f / 10\n", m.getId(), m.getName(), avg);
-        }
-        System.out.println("======================================================================");
-        System.out.println("Pulsa ENTER para volver al Menú Principal...");
-        scanner.nextLine();
     }
 }

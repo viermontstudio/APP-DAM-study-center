@@ -1,19 +1,19 @@
 package model;
 
-import java.io.Serializable;
-
-public class UserAnswer implements Serializable {
+/**
+ * Ficha de historial de progreso acumulado por ID unívoco de pregunta.
+ * Permite al motor TestEngine clasificar la pregunta en 7 niveles de prioridad.
+ * Ubicación: src/model/UserAnswer.java
+ */
+public class UserAnswer {
     private String questionId;
     private int timesExposed;
     private int timesCorrect;
     private int timesIncorrect;
-    private int streak;             // Racha acumulada (>= 6 es Dominada)
-    private String lastCbmLevel;    // "C1" (Alta), "C2" (Media), "C3" (Duda)
-    private boolean lastWasCorrect; // Resultado de la última respuesta
+    private String lastCbmLevel; // "C1", "C2", "C3"
     private long lastSeenTimestamp;
 
     public UserAnswer() {
-        this.lastCbmLevel = "C3";
     }
 
     public UserAnswer(String questionId) {
@@ -21,50 +21,66 @@ public class UserAnswer implements Serializable {
         this.timesExposed = 0;
         this.timesCorrect = 0;
         this.timesIncorrect = 0;
-        this.streak = 0;
-        this.lastCbmLevel = "C3";
-        this.lastWasCorrect = false;
+        this.lastCbmLevel = "C1";
         this.lastSeenTimestamp = System.currentTimeMillis();
     }
 
-    public void recordAnswer(boolean correct, String cbmLevel) {
+    public void recordAnswer(boolean isCorrect, String cbmLevel) {
         this.timesExposed++;
-        this.lastCbmLevel = cbmLevel != null ? cbmLevel : "C1";
-        this.lastWasCorrect = correct;
-        this.lastSeenTimestamp = System.currentTimeMillis();
-
-        if (correct) {
+        if (isCorrect) {
             this.timesCorrect++;
-            switch (this.lastCbmLevel.toUpperCase()) {
-                case "C1" -> this.streak += 3;
-                case "C2" -> this.streak += 2;
-                case "C3" -> this.streak += 1;
-                default   -> this.streak += 1;
-            }
         } else {
             this.timesIncorrect++;
-            switch (this.lastCbmLevel.toUpperCase()) {
-                case "C1" -> this.streak = Math.max(0, this.streak - 3);
-                case "C2" -> this.streak = Math.max(0, this.streak - 2);
-                case "C3" -> this.streak = Math.max(0, this.streak - 1);
-                default   -> this.streak = Math.max(0, this.streak - 1);
-            }
         }
+        this.lastCbmLevel = (cbmLevel != null) ? cbmLevel : "C1";
+        this.lastSeenTimestamp = System.currentTimeMillis();
     }
 
-    // Alias de compatibilidad con llamadas de Main.java
-    public void registerAnswer(boolean correct, String cbmLevel) {
-        recordAnswer(correct, cbmLevel);
+    public String getQuestionId() {
+        return questionId;
     }
 
-    // Getters
-    public String getQuestionId() { return questionId; }
-    public int getTimesExposed() { return timesExposed; }
-    public int getTimesCorrect() { return timesCorrect; }
-    public int getTimesIncorrect() { return timesIncorrect; }
-    public int getStreak() { return streak; }
-    public String getLastCbmLevel() { return lastCbmLevel; }
-    public boolean isLastWasCorrect() { return lastWasCorrect; }
-    public long getLastSeenTimestamp() { return lastSeenTimestamp; }
-    public boolean isMastered() { return streak >= 6; }
+    public void setQuestionId(String questionId) {
+        this.questionId = questionId;
+    }
+
+    public int getTimesExposed() {
+        return timesExposed;
+    }
+
+    public void setTimesExposed(int timesExposed) {
+        this.timesExposed = timesExposed;
+    }
+
+    public int getTimesCorrect() {
+        return timesCorrect;
+    }
+
+    public void setTimesCorrect(int timesCorrect) {
+        this.timesCorrect = timesCorrect;
+    }
+
+    public int getTimesIncorrect() {
+        return timesIncorrect;
+    }
+
+    public void setTimesIncorrect(int timesIncorrect) {
+        this.timesIncorrect = timesIncorrect;
+    }
+
+    public String getLastCbmLevel() {
+        return lastCbmLevel;
+    }
+
+    public void setLastCbmLevel(String lastCbmLevel) {
+        this.lastCbmLevel = lastCbmLevel;
+    }
+
+    public long getLastSeenTimestamp() {
+        return lastSeenTimestamp;
+    }
+
+    public void setLastSeenTimestamp(long lastSeenTimestamp) {
+        this.lastSeenTimestamp = lastSeenTimestamp;
+    }
 }
