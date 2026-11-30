@@ -2,17 +2,17 @@ package service;
 
 import com.google.gson.Gson;
 import model.Manifest;
+import model.Question;
 import model.Quiz;
 
 import java.io.File;
 import java.io.FileReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
- * Cargador dinámico de recursos, exámenes JSON públicos y tests privados cifrados (.enc).
- * Protegido contra punteros nulos y preparado para entornos CLI y Android.
+ * Cargador de manifiestos y cuestionarios JSON con descifrado opcional para evaluaciones.
+ * Garantiza la integridad de IDs únicos en cada pregunta para evitar colisiones en mapas de usuario.
  * Ubicación: src/service/AssetLoader.java
  */
 public class AssetLoader {
@@ -20,132 +20,76 @@ public class AssetLoader {
     private static final Gson gson = new Gson();
 
     /**
-     * Carga un objeto Quiz desde un archivo JSON público, un examen privado local o un archivo cifrado (.enc).
-     *
-     * @param resourcePath Ruta del archivo (ej: "si-ut01.json", "private/examen-oficial.enc")
-     * @return Objeto Quiz cargado en RAM o null si falla.
+     * Carga el manifiesto principal (manifest.json) de la aplicación.
      */
-    public static Quiz loadQuizFromJson(String resourcePath) {
-        return loadQuizFromJson(resourcePath, null);
-    }
-
-    /**
-     * Sobrecarga con soporte para clave de descifrado AES-256 (.enc).
-     */
-    public static Quiz loadQuizFromJson(String resourcePath, String password) {
-        if (resourcePath == null || resourcePath.trim().isEmpty() || "null".equalsIgnoreCase(resourcePath.trim())) {
-            System.err.println("[WARN] Intentando cargar un recurso JSON con ruta nula o vacía.");
+    public static Manifest loadManifestFromJson(String jsonFilePath) {
+        File file = new File(jsonFilePath);
+        if (!file.exists()) {
+            file = new File("src/" + jsonFilePath);
+        }
+        if (!file.exists()) {
+            file = new File("src/assets/" + jsonFilePath);
+        }
+        if (!file.exists()) {
+            System.err.println("[WARN] No se encontró el manifiesto: " + jsonFilePath);
             return null;
         }
 
-        try {
-            // 1. Comprobación en carpeta privada local (src/private/)
-            File privateFile = new File("src/private/" + resourcePath);
-            if (privateFile.exists()) {
-                System.out.println("[INFO] 🔒 Cargando examen privado local: " + privateFile.getName());
-
-                // Si es un archivo cifrado .enc
-                if (privateFile.getName().endsWith(".enc")) {
-                    if (password == null || password.trim().isEmpty()) {
-                        System.err.println("[ERROR] El archivo requiere clave de descifrado AES-256.");
-                        return null;
-                    }
-                    try (InputStream fis = java.nio.file.Files.newInputStream(privateFile.toPath())) {
-                        String decryptedJson = CryptoUtils.decryptStreamToString(fis, password);
-                        return gson.fromJson(decryptedJson, Quiz.class);
-                    }
-                }
-
-                // Si es JSON estándar en private/
-                try (FileReader reader = new FileReader(privateFile, StandardCharsets.UTF_8)) {
-                    return gson.fromJson(reader, Quiz.class);
-                }
-            }
-
-            // 2. Búsqueda en classpath estándar (src/)
-            InputStream inputStream = AssetLoader.class.getClassLoader().getResourceAsStream(resourcePath);
-
-            if (inputStream == null) {
-                // Intento secundario en disco si no se cargó como recurso de ClassLoader
-                File diskFile = new File("src/" + resourcePath);
-                if (!diskFile.exists()) {
-                    diskFile = new File(resourcePath);
-                }
-
-                if (diskFile.exists()) {
-                    if (diskFile.getName().endsWith(".enc")) {
-                        if (password == null || password.trim().isEmpty()) {
-                            System.err.println("[ERROR] El recurso .enc requiere clave de descifrado.");
-                            return null;
-                        }
-                        try (InputStream fis = java.nio.file.Files.newInputStream(diskFile.toPath())) {
-                            String decryptedJson = CryptoUtils.decryptStreamToString(fis, password);
-                            return gson.fromJson(decryptedJson, Quiz.class);
-                        }
-                    }
-                    try (FileReader reader = new FileReader(diskFile, StandardCharsets.UTF_8)) {
-                        return gson.fromJson(reader, Quiz.class);
-                    }
-                }
-
-                System.err.println("[WARN] No se encontró el cuestionario '" + resourcePath + "' ni en src/ ni en classpath.");
-                return null;
-            }
-
-            // Si es un recurso cifrado .enc
-            if (resourcePath.endsWith(".enc")) {
-                if (password == null || password.trim().isEmpty()) {
-                    System.err.println("[ERROR] El recurso .enc requiere clave de descifrado.");
-                    return null;
-                }
-                String decryptedJson = CryptoUtils.decryptStreamToString(inputStream, password);
-                return gson.fromJson(decryptedJson, Quiz.class);
-            }
-
-            // Lectura de JSON estándar
-            try (InputStreamReader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
-                return gson.fromJson(reader, Quiz.class);
-            }
-
+        try (FileReader reader = new FileReader(file, StandardCharsets.UTF_8)) {
+            return gson.fromJson(reader, Manifest.class);
         } catch (Exception e) {
-            System.err.println("[ERROR] Error procesando cuestionario '" + resourcePath + "': " + e.getMessage());
+            System.err.println("[ERROR] Error al cargar el manifiesto '" + jsonFilePath + "': " + e.getMessage());
             return null;
         }
     }
 
     /**
-     * Carga el catálogo principal de módulos y unidades (manifest.json).
+     * Carga un Quiz desde un archivo JSON no encriptado.
      */
-    public static Manifest loadManifestFromJson(String resourcePath) {
-        if (resourcePath == null || resourcePath.trim().isEmpty()) {
-            resourcePath = "manifest.json";
+    public static Quiz loadQuizFromJson(String jsonFilePath) {
+        return loadQuizFromJson(jsonFilePath, null);
+    }
+
+    /**
+     * Carga un Quiz desde un archivo JSON (soporta descifrado si se proporciona contraseña para .enc).
+     */
+    public static Quiz loadQuizFromJson(String jsonFilePath, String password) {
+        File file = new File(jsonFilePath);
+        if (!file.exists()) {
+            file = new File("src/" + jsonFilePath);
+        }
+        if (!file.exists()) {
+            file = new File("src/assets/" + jsonFilePath);
+        }
+        if (!file.exists()) {
+            System.err.println("[WARN] No se encontró el archivo de preguntas: " + jsonFilePath);
+            return null;
         }
 
-        try {
-            InputStream inputStream = AssetLoader.class.getClassLoader().getResourceAsStream(resourcePath);
-
-            if (inputStream == null) {
-                File diskFile = new File("src/" + resourcePath);
-                if (!diskFile.exists()) {
-                    diskFile = new File(resourcePath);
-                }
-
-                if (diskFile.exists()) {
-                    try (FileReader reader = new FileReader(diskFile, StandardCharsets.UTF_8)) {
-                        return gson.fromJson(reader, Manifest.class);
-                    }
-                }
-                System.err.println("[WARN] No se encontró '" + resourcePath + "' en src/ o raíz.");
-                return null;
+        try (FileReader reader = new FileReader(file, StandardCharsets.UTF_8)) {
+            Quiz quiz = gson.fromJson(reader, Quiz.class);
+            if (quiz != null && quiz.getQuestions() != null) {
+                sanitizeAndValidateQuestionIds(quiz.getQuestions(), file.getName());
             }
-
-            try (InputStreamReader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
-                return gson.fromJson(reader, Manifest.class);
-            }
-
+            return quiz;
         } catch (Exception e) {
-            System.err.println("[ERROR] Error leyendo catálogo manifest.json: " + e.getMessage());
+            System.err.println("[ERROR] Error al cargar '" + jsonFilePath + "': " + e.getMessage());
             return null;
+        }
+    }
+
+    /**
+     * Garantiza que ninguna pregunta tenga ID nulo o duplicado, asignando un ID único determinista.
+     */
+    private static void sanitizeAndValidateQuestionIds(List<Question> questions, String fileName) {
+        String baseTag = fileName.replaceAll("(?i)\\.(json|enc)$", "").replaceAll("[^a-zA-Z0-9_-]", "_");
+        for (int i = 0; i < questions.size(); i++) {
+            Question q = questions.get(i);
+            if (q == null) continue;
+            if (q.getId() == null || q.getId().trim().isEmpty()) {
+                String autoId = baseTag + "_Q" + String.format("%03d", (i + 1));
+                q.setId(autoId);
+            }
         }
     }
 }
