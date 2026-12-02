@@ -1,240 +1,346 @@
 package ui;
 
-import model.Manifest;
-import model.ModuleInfo;
-import model.Question;
-import model.QuestionProgress;
-import model.Quiz;
 import model.Student;
-import model.UnitInfo;
-import service.AssetLoader;
-import service.ProgressManager;
+import service.BadgeManager;
+import service.BadgeManager.GenderProfile;
+import service.BadgeManager.ModuleProgress;
 
-import java.util.*;
+import java.io.File;
+import java.io.InputStream;
+import java.util.Map;
+import java.util.Scanner;
 
 /**
- * Pantalla de Estadísticas Globales y Rendimiento Real (CLI).
- * Formateo estricto 100% ASCII sin caracteres especiales problemáticos.
- * Muestra el porcentaje de precisión en exámenes y el Dominio Real del Módulo.
- * Resalta de forma especial cuando un módulo alcanza la Maestría Absoluta (100% a 10 pts).
- * Ubicación: src/ui/StatsUI.java
+ * StatsUI.java — Interfaz de Consola para Estadísticas Limpias (v12.0) + Gamificación (v6.1).
+ * Total Insignias: 84
+ * Detección dinámica de archivos JSON para preguntas reales.
+ * 
+ * Ubicación en proyecto: src/ui/StatsUI.java
  */
 public class StatsUI {
 
-    public static void renderRadarScreen(Scanner scanner, Manifest manifest, Student student, ProgressManager progressManager) {
-        if (manifest == null || manifest.getModules() == null) {
-            System.out.println("[!] No hay información de módulos para generar estadísticas.");
+    private static final Scanner scanner = new Scanner(System.in);
+
+    public static final String[][] MODULE_CATALOG = {
+        {"PR", "Programación"},
+        {"BD", "Bases de Datos"},
+        {"SI", "Sistemas Informáticos"},
+        {"ED", "Entornos de Desarrollo"},
+        {"LM", "Lenguajes de Marcas"},
+        {"IPE_1", "IP Empleabilidad 1"},
+        {"ING", "Inglés Técnico"},
+        {"AD", "Acceso a Datos"},
+        {"DI", "Desarrollo Interfaces"},
+        {"PMDM", "Prog. Multimedia y Móv."},
+        {"SGE", "Sist. Gestión Empresarial"},
+        {"IPE_2", "IP Empleabilidad 2"},
+        {"PROY", "Proyecto Integrado"}
+    };
+
+    public static void displayStatsMenu(Student student) {
+        boolean back = false;
+        while (!back) {
+            System.out.println("=========================================================================");
+            System.out.println("        📊 PANEL DE ESTADÍSTICAS Y PROGRESO DE MÓDULOS");
+            System.out.println("=========================================================================");
+            System.out.println(" Estudiante: " + student.getName() + " | Perfil: " + student.getGenderProfile().name());
+            System.out.println("-------------------------------------------------------------------------");
+            System.out.println("   [1] 🎯 2.1. Diana Radial Global (13 Módulos del Ciclo DAM)");
+            System.out.println("   [2] 🔍 2.2. Detalle y Diagnóstico por Módulo Seleccionado");
+            System.out.println("   [3] 🏅 2.3. Resumen de Insignias y Niveles Alcanzados");
+            System.out.println("   [0] ⬅️ Volver al Menú Principal");
+            System.out.println("=========================================================================");
+            System.out.print(" Selecciona una opción (0-3): ");
+
+            String choice = scanner.nextLine().trim();
+            switch (choice) {
+                case "1":
+                    displayRadialTarget(student);
+                    break;
+                case "2":
+                    promptModuleDetail(student);
+                    break;
+                case "3":
+                    displayBadgesSummary(student);
+                    break;
+                case "0":
+                    back = true;
+                    break;
+                default:
+                    System.out.println();
+                    System.out.println(" [!] Opción no válida. Por favor, selecciona una opción entre 0 y 3.");
+                    System.out.println();
+                    break;
+            }
+        }
+    }
+
+    public static void displayRadialTarget(Student student) {
+        System.out.println();
+        System.out.println("=========================================================================================");
+        System.out.println("                  🎯 2.1. DIANA RADIAL GLOBAL DE DOMINIO — CICLO DAM");
+        System.out.println("=========================================================================================");
+        
+        GenderProfile profile = student.getGenderProfile();
+
+        System.out.printf(" %-26s | %-18s | %-12s | %s%n", "MÓDULO", "DOMINIO ESTADÍSTICO", "COBERTURA", "NIVEL ALCANZADO");
+        System.out.println("-----------------------------------------------------------------------------------------");
+
+        int totalEvaluados = 0;
+        int totalDominados = 0;
+        double sumaNotas = 0.0;
+
+        for (String[] mod : MODULE_CATALOG) {
+            String code = mod[0];
+            String fullName = mod[1];
+
+            ModuleProgress mp = student.getModuleProgress(code);
+            double score = mp.getMaturityScore();
+            int lvl = mp.getCurrentLevel();
+            
+            if (mp.getTimesExposed() > 0) {
+                totalEvaluados++;
+                sumaNotas += score;
+            }
+            if (lvl == 7) totalDominados++;
+
+            String asciiBar = renderProgressBar(score);
+            String badgeTitle = BadgeManager.getBadgeTitle(code, lvl, profile);
+            String icon = (lvl == 7) ? "👑" : (lvl >= 5) ? "⚡" : (lvl >= 3) ? "👍" : "▫️";
+
+            if (lvl == 0) {
+                System.out.printf(" %-26s | %5.2f / 10.0 pts   | [%-10s] | Nivel 0 — Inexplorado%n",
+                        fullName, score, asciiBar);
+            } else {
+                System.out.printf(" %-26s | %5.2f / 10.0 pts   | [%-10s] | %s Nivel %d: %s%n",
+                        fullName, score, asciiBar, icon, lvl, badgeTitle);
+            }
+        }
+
+        double notaMediaGlobal = (totalEvaluados > 0) ? (sumaNotas / totalEvaluados) : 0.0;
+        double pctEvaluados = (totalEvaluados / 13.0) * 100.0;
+        String globalBar = renderProgressBar(notaMediaGlobal);
+
+        System.out.println("-----------------------------------------------------------------------------------------");
+        System.out.printf(" Nota Media Global del Ciclo DAM:   %5.2f / 10.0 pts%n", notaMediaGlobal);
+        System.out.printf(" Módulos Evaluados:                %d de 13 módulos (%.1f%%)%n", totalEvaluados, pctEvaluados);
+        System.out.printf(" Avance Global del Ciclo DAM:      [%-10s] %.1f%%%n", globalBar, pctEvaluados);
+        System.out.println(" Perfil de Rendimiento:            " + calculateStudentRankLabel(totalEvaluados, totalDominados));
+        System.out.println("=========================================================================================");
+        System.out.println();
+    }
+
+    private static void promptModuleDetail(Student student) {
+        System.out.println();
+        System.out.println(" Selecciona el módulo a consultar:");
+        for (int i = 0; i < MODULE_CATALOG.length; i++) {
+            System.out.printf("   [%2d] %s (%s)%n", (i + 1), MODULE_CATALOG[i][1], MODULE_CATALOG[i][0]);
+        }
+        System.out.println("-------------------------------------------------------------------------");
+        System.out.print(" Introduce el número o código del módulo (1-13 o PR, BD...): ");
+
+        String input = scanner.nextLine().trim();
+        if (input.isEmpty()) return;
+
+        String code = resolveModuleCode(input);
+        if (code == null) {
+            System.out.println(" [!] Módulo no válido. Operación cancelada.");
+            System.out.println();
             return;
         }
 
-        boolean inStats = true;
+        ModuleProgress mp = student.getModuleProgress(code);
+        GenderProfile profile = student.getGenderProfile();
+        int totalQuestions = getModuleTotalQuestions(code);
+        int respondidas = mp.getTimesExposed();
+        String fullName = getModuleName(code);
 
-        while (inStats) {
-            List<ModuleInfo> modules = manifest.getModules();
-
-            int totalGlobalQuestions = 0;
-            int totalGlobalEvaluated = 0;
-            int totalGlobalDominated = 0;
-            int totalGlobalPerfect = 0;
-
-            // Datos por módulo
-            Map<String, Integer> modTotalMap = new LinkedHashMap<>();
-            Map<String, Integer> modEvalMap = new LinkedHashMap<>();
-            Map<String, Integer> modDominatedMap = new LinkedHashMap<>();
-            Map<String, Integer> modPerfectMap = new LinkedHashMap<>();
-
-            for (ModuleInfo m : modules) {
-                List<Question> modQuestions = loadAllQuestionsForModule(m);
-                int totalQ = modQuestions.size();
-                int evalQ = 0;
-                int domQ = 0;
-                int perfQ = 0;
-
-                for (Question q : modQuestions) {
-                    QuestionProgress qp = student.getProgressForQuestion(q.getId());
-                    if (qp != null && qp.getTimesExposed() > 0) {
-                        evalQ++;
-                    }
-                    int score = qp != null ? qp.getPuntuacionMadurez() : 0;
-                    if (score >= 6) {
-                        domQ++;
-                    }
-                    if (score == 10) {
-                        perfQ++;
-                    }
-                }
-
-                modTotalMap.put(m.getId(), totalQ);
-                modEvalMap.put(m.getId(), evalQ);
-                modDominatedMap.put(m.getId(), domQ);
-                modPerfectMap.put(m.getId(), perfQ);
-
-                totalGlobalQuestions += totalQ;
-                totalGlobalEvaluated += evalQ;
-                totalGlobalDominated += domQ;
-                totalGlobalPerfect += perfQ;
-            }
-
-            double globalExploredPct = totalGlobalQuestions > 0 ? ((double) totalGlobalEvaluated / totalGlobalQuestions) * 100.0 : 0.0;
-            double globalDominioPct = totalGlobalQuestions > 0 ? ((double) totalGlobalDominated / totalGlobalQuestions) * 100.0 : 0.0;
-
-            System.out.println("\n======================================================================");
-            System.out.println("             ESTADISTICAS GLOBALES Y RENDIMIENTO REAL DAM");
-            System.out.println("======================================================================");
-            System.out.printf(" Estudiante          : %s\n", student.getName());
-            System.out.printf(" Preguntas Evaluadas : %d de %d (%.1f%% del temario explorado)\n", totalGlobalEvaluated, totalGlobalQuestions, globalExploredPct);
-            System.out.printf(" Dominio Global Real : %.1f%% (%d de %d preguntas dominadas)\n", globalDominioPct, totalGlobalDominated, totalGlobalQuestions);
-            System.out.println("======================================================================");
-            System.out.println(" ID  MODULO | DOMINIO REAL DEL MODULO      | ESTADO DIAGNOSTICO");
-            System.out.println("----------------------------------------------------------------------");
-
-            for (int i = 0; i < modules.size(); i++) {
-                ModuleInfo m = modules.get(i);
-                int totalQ = modTotalMap.getOrDefault(m.getId(), 0);
-                int evalQ = modEvalMap.getOrDefault(m.getId(), 0);
-                int domQ = modDominatedMap.getOrDefault(m.getId(), 0);
-                int perfQ = modPerfectMap.getOrDefault(m.getId(), 0);
-
-                double domPct = totalQ > 0 ? ((double) domQ / totalQ) * 100.0 : 0.0;
-
-                String bar = buildProgressBar(domPct);
-                String estado = getStatusLabel(totalQ, evalQ, domQ, perfQ, domPct);
-
-                System.out.printf(" %02d  %-6s | %s %5.1f%% | %s\n", (i + 1), m.getId(), bar, domPct, estado);
-            }
-
-            System.out.println("======================================================================");
-            System.out.println(" [ 1-13 ] Seleccionar numero de modulo para ver desglose detallado");
-            System.out.println(" [   R  ] Reiniciar todas las estadisticas a 0");
-            System.out.println(" [   0  ] Volver al Menu Principal");
-            System.out.println("======================================================================");
-            System.out.print("> Elige una opcion: ");
-
-            if (!scanner.hasNextLine()) break;
-            String input = scanner.nextLine().trim();
-
-            if ("0".equals(input) || "salir".equalsIgnoreCase(input) || "q".equalsIgnoreCase(input)) {
-                inStats = false;
-                break;
-            } else if ("r".equalsIgnoreCase(input)) {
-                System.out.print("\n[!] ¿Estás seguro de que deseas reiniciar TODAS tus estadísticas a 0? (S/N): ");
-                if (scanner.hasNextLine()) {
-                    String confirm = scanner.nextLine().trim();
-                    if ("s".equalsIgnoreCase(confirm) || "si".equalsIgnoreCase(confirm)) {
-                        progressManager.resetProgress(student);
-                        System.out.println("\n[OK] ¡Estadísticas reiniciadas con éxito!");
-                    } else {
-                        System.out.println("\n[OK] Operación de reinicio cancelada.");
-                    }
-                }
+        System.out.println();
+        System.out.println("=========================================================================================");
+        System.out.printf("             🔍 2.2. DIAGNÓSTICO DETALLADO — %s [%s]%n", fullName.toUpperCase(), code);
+        System.out.println("=========================================================================================");
+        System.out.printf(" Nota Media del Módulo:       %5.2f / 10.0 pts%n", mp.getMaturityScore());
+        
+        if (totalQuestions == 0) {
+            System.out.println(" Preguntas Respondidas:       0 / 0 preguntas disponibles");
+            System.out.println(" Nivel Actual:                Nivel 0 — Inexplorado (Sin preguntas cargadas)");
+            System.out.println("-----------------------------------------------------------------------------------------");
+            System.out.println(" Estado de Preguntas:");
+            System.out.println("   • Dominadas (C1 Correctas):     0 preguntas");
+            System.out.println("   • En Repaso (Dudas/Fallos):     0 preguntas");
+            System.out.println("   • Pendientes de Ver:            0 preguntas");
+        } else {
+            System.out.printf(" Preguntas Respondidas:       %d / %d preguntas%n", respondidas, totalQuestions);
+            if (mp.getCurrentLevel() == 0) {
+                System.out.println(" Nivel Actual:                Nivel 0 — Inexplorado");
             } else {
-                try {
-                    int modNum = Integer.parseInt(input);
-                    if (modNum >= 1 && modNum <= modules.size()) {
-                        ModuleInfo selMod = modules.get(modNum - 1);
-                        renderModuleDetailScreen(scanner, selMod, student);
-                    } else {
-                        System.out.println("[!] Número de módulo fuera de rango (1-" + modules.size() + ").");
-                    }
-                } catch (NumberFormatException e) {
-                    System.out.println("[!] Opción no válida. Introduce un número de módulo (1-" + modules.size() + "), 'R' o '0'.");
-                }
+                System.out.printf(" Nivel Actual:                Nivel %d (%s)%n", 
+                        mp.getCurrentLevel(), BadgeManager.getBadgeTitle(code, mp.getCurrentLevel(), profile));
+            }
+            System.out.println("-----------------------------------------------------------------------------------------");
+            System.out.println(" Estado de Preguntas:");
+            System.out.printf("   • Dominadas (C1 Correctas): %4d preguntas%n", getDominadasCount(student, code));
+            System.out.printf("   • En Repaso (Dudas/Fallos): %4d preguntas%n", getEnRepasoCount(student, code));
+            System.out.printf("   • Pendientes de Ver:        %4d preguntas%n", Math.max(0, totalQuestions - respondidas));
+        }
+        System.out.println("=========================================================================================");
+        System.out.println();
+    }
+
+    public static void displayBadgesSummary(Student student) {
+        GenderProfile profile = student.getGenderProfile();
+        
+        System.out.println();
+        System.out.println("=========================================================================================");
+        System.out.println("            🏅 2.3. RESUMEN DE INSIGNIAS Y NIVELES DE PROGRESO");
+        System.out.println("=========================================================================================");
+        System.out.printf(" Estudiante: %s | ID: %s | Perfil de Género: %s%n", 
+                student.getName(), student.getId(), profile.name());
+        System.out.println("-----------------------------------------------------------------------------------------");
+
+        int completedWorlds = 0;
+        int totalInsigniasDesbloqueadas = 0;
+
+        for (String[] mod : MODULE_CATALOG) {
+            String code = mod[0];
+            String fullName = mod[1];
+            ModuleProgress progress = student.getModuleProgress(code);
+            
+            if (progress.getCurrentLevel() == 7) {
+                completedWorlds++;
+            }
+            totalInsigniasDesbloqueadas += progress.getUnlockedBadges().size();
+
+            int lvl = progress.getCurrentLevel();
+            if (lvl == 0) {
+                System.out.printf("  %-26s Nivel 0 — Inexplorado%n", fullName);
+            } else {
+                String badgeTitle = BadgeManager.getBadgeTitle(code, lvl, profile);
+                String prefixIcon = (lvl == 7) ? "👑" : (lvl >= 5) ? "⚡" : "👍";
+                System.out.printf("  %-26s %s Nivel %d: %s (Nota: %.2f)%n", 
+                        fullName, prefixIcon, lvl, badgeTitle, progress.getMaturityScore());
             }
         }
+
+        System.out.println("-----------------------------------------------------------------------------------------");
+        System.out.printf(" Insignias obtenidas:          %d / 84%n", totalInsigniasDesbloqueadas);
+        System.out.printf(" Módulos completados al 100%%: %d / 13%n", completedWorlds);
+
+        if (student.hasReachedSiliconSingularity()) {
+            System.out.println();
+            System.out.println("=========================================================================================");
+            System.out.println(" 🌟 ¡MAESTRÍA GLOBAL ALCANZADA! CARTA DE DIPLOMA TÉCNICO DESBLOQUEADA");
+            System.out.println("-----------------------------------------------------------------------------------------");
+            System.out.printf(" 👑 TÍTULO OFICIAL: [%s]%n", BadgeManager.getGlobalSiliconTitle(profile));
+            System.out.println(" 📜 Has dominado los 13 módulos del ciclo DAM completo.");
+            System.out.println("=========================================================================================");
+        }
+
+        System.out.println("=========================================================================================");
+        System.out.println();
     }
 
-    private static String getStatusLabel(int totalQ, int evalQ, int domQ, int perfQ, double domPct) {
-        if (totalQ == 0) return "[-] SIN PREGUNTAS";
-        if (perfQ == totalQ && totalQ > 0) return "[***] MAESTRIA ABSOLUTA 10/10"; // Resaltado especial si las 210 preguntas tienen 10!
-        if (domQ == totalQ && totalQ > 0) return "[===] DOMINADO TOTAL (100%)";
-        if (domPct >= 75.0) return "[###] DOMINIO AVANZADO";
-        if (domPct >= 50.0) return "[##-] EN PROCESO";
-        if (domPct > 0.0) return "[#--] EN INICIO";
-        if (evalQ > 0) return "[!] REPASO URGENTE";
-        return "[-] PENDIENTE";
+    public static String resolveModuleCode(String input) {
+        if (input == null || input.trim().isEmpty()) return null;
+        String clean = input.trim().toUpperCase();
+
+        try {
+            int num = Integer.parseInt(clean);
+            if (num >= 1 && num <= MODULE_CATALOG.length) {
+                return MODULE_CATALOG[num - 1][0];
+            }
+        } catch (NumberFormatException ignored) {}
+
+        for (String[] mod : MODULE_CATALOG) {
+            if (mod[0].equalsIgnoreCase(clean) || mod[1].equalsIgnoreCase(clean)) {
+                return mod[0];
+            }
+        }
+        return null;
     }
 
-    private static String buildProgressBar(double percentage) {
-        int totalBlocks = 20;
-        int filled = (int) Math.round((percentage / 100.0) * totalBlocks);
-        filled = Math.max(0, Math.min(totalBlocks, filled));
+    public static String getModuleName(String code) {
+        for (String[] mod : MODULE_CATALOG) {
+            if (mod[0].equalsIgnoreCase(code)) {
+                return mod[1];
+            }
+        }
+        return code;
+    }
 
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < totalBlocks; i++) {
+    /**
+     * Detección dinámica de archivos JSON existentes para cada módulo.
+     * Revisa src/xx-utYY.json, ./xx-utYY.json y el classpath.
+     */
+    public static int getModuleTotalQuestions(String code) {
+        if (code == null) return 0;
+        String modLower = code.toLowerCase().replace("_", "");
+        
+        int totalFound = 0;
+        for (int ut = 1; ut <= 15; ut++) {
+            String numStr = String.format("%02d", ut);
+            String jsonName = modLower + "-ut" + numStr + ".json";
+            
+            File fSrc = new File("src/" + jsonName);
+            File fRoot = new File(jsonName);
+            
+            if (fSrc.exists() || fRoot.exists()) {
+                totalFound += 30; // 30 preguntas por UT en los JSONs reales
+            } else {
+                try (InputStream is = StatsUI.class.getClassLoader().getResourceAsStream(jsonName)) {
+                    if (is != null) totalFound += 30;
+                } catch (Exception ignored) {}
+            }
+        }
+
+        return totalFound;
+    }
+
+    private static String renderProgressBar(double score) {
+        int totalSegments = 10;
+        int filled = (int) Math.round((score / 10.0) * totalSegments);
+        filled = Math.max(0, Math.min(totalSegments, filled));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < totalSegments; i++) {
             if (i < filled) {
-                sb.append("#");
+                sb.append("●");
             } else {
-                sb.append("-");
+                sb.append("○");
             }
         }
-        sb.append("]");
         return sb.toString();
     }
 
-    private static void renderModuleDetailScreen(Scanner scanner, ModuleInfo module, Student student) {
-        List<Question> questions = loadAllQuestionsForModule(module);
-        int total = questions.size();
-        int eval = 0;
-        int score10 = 0;
-        int score6to9 = 0;
-        int score1to5 = 0;
-        int score0 = 0;
-
-        for (Question q : questions) {
-            QuestionProgress qp = student.getProgressForQuestion(q.getId());
-            int score = qp != null ? qp.getPuntuacionMadurez() : 0;
-            int exp = qp != null ? qp.getTimesExposed() : 0;
-
-            if (exp > 0) eval++;
-
-            if (score == 10) score10++;
-            else if (score >= 6) score6to9++;
-            else if (score >= 1) score1to5++;
-            else score0++;
-        }
-
-        int domTotal = score10 + score6to9;
-        double domPct = total > 0 ? ((double) domTotal / total) * 100.0 : 0.0;
-
-        System.out.println("\n======================================================================");
-        System.out.println(" DESGLOSE DE DOMINIO Y MADUREZ: " + module.getId() + " - " + module.getName());
-        System.out.println("======================================================================");
-        System.out.printf(" Total Preguntas en Banco : %d preguntas\n", total);
-        System.out.printf(" Preguntas Evaluadas     : %d (%.1f%% exploradas)\n", eval, total > 0 ? (eval * 100.0 / total) : 0.0);
-        System.out.printf(" Dominio Real del Módulo : %.1f%% (%d / %d preguntas dominadas)\n", domPct, domTotal, total);
-        System.out.println("----------------------------------------------------------------------");
-        System.out.println(" CLASIFICACION POR NIVELES DE MADUREZ (0 a 10 pts):");
-        System.out.printf("  [***] Maestría Absoluta (10 pts)     : %d preguntas\n", score10);
-        System.out.printf("  [###] Dominadas (6 a 9 pts)          : %d preguntas\n", score6to9);
-        System.out.printf("  [##-] En Aprendizaje / Duda (1 a 5)  : %d preguntas\n", score1to5);
-        System.out.printf("  [!]   Sin Evaluar / Alerta (0 pts)   : %d preguntas\n", score0);
-
-        if (score10 == total && total > 0) {
-            System.out.println("----------------------------------------------------------------------");
-            System.out.println(" [***] ¡FELICITACIONES! Has alcanzado la MAESTRÍA ABSOLUTA (10/10 en todas).");
-        } else if (domTotal == total && total > 0) {
-            System.out.println("----------------------------------------------------------------------");
-            System.out.println(" [===] ¡EXCELENTE TRABAJO! Has DOMINADO el 100% de las preguntas del módulo.");
-        }
-
-        System.out.println("======================================================================");
-        System.out.print("[ Pulsa ENTER para volver al panel de estadísticas... ]");
-        if (scanner.hasNextLine()) scanner.nextLine();
+    private static String calculateStudentRankLabel(int evaluados, int dominados) {
+        if (dominados == 13) return "👑 TÉCNICO SUPERIOR DAM — MAESTRÍA COMPLETA";
+        if (evaluados >= 10) return "⚡ EXCELENCIA TÉCNICA";
+        if (evaluados >= 7)  return "🔥 ALUMNO AVANZADO";
+        if (evaluados >= 4)  return "👍 EN PROGRESO SÓLIDO";
+        if (evaluados >= 1)  return "⚖️ INICIADO EN EL CICLO";
+        return "▫️ ASPIRANTE (Pendiente de evaluar)";
     }
 
-    private static List<Question> loadAllQuestionsForModule(ModuleInfo module) {
-        List<Question> list = new ArrayList<>();
-        if (module == null || module.getUnits() == null) return list;
-
-        for (UnitInfo u : module.getUnits()) {
-            String jsonFile = u.getJsonFile(module.getId());
-            if (jsonFile != null && !jsonFile.endsWith(".enc")) {
-                Quiz quiz = AssetLoader.loadQuizFromJson(jsonFile);
-                if (quiz != null && quiz.getQuestions() != null) {
-                    list.addAll(quiz.getQuestions());
+    private static int getDominadasCount(Student student, String code) {
+        int count = 0;
+        for (model.UserAnswer ua : student.getUserAnswers().values()) {
+            if (ua.getQuestionId().contains("_" + code.toLowerCase() + "_") || ua.getQuestionId().contains("_" + code + "_")) {
+                if (ua.getTimesCorrect() > 0 && "C1".equalsIgnoreCase(ua.getLastCbmLevel())) {
+                    count++;
                 }
             }
         }
-        return list;
+        return count;
+    }
+
+    private static int getEnRepasoCount(Student student, String code) {
+        int count = 0;
+        for (model.UserAnswer ua : student.getUserAnswers().values()) {
+            if (ua.getQuestionId().contains("_" + code.toLowerCase() + "_") || ua.getQuestionId().contains("_" + code + "_")) {
+                if (ua.getTimesIncorrect() > 0 || "C3".equalsIgnoreCase(ua.getLastCbmLevel())) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 }
