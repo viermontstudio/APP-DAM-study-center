@@ -77,4 +77,117 @@ public class TestEngine {
 
         return result;
     }
+
+    /**
+     * Ejecuta una sesión interactiva de test por consola, cargando los JSONs reales
+     * y aplicando el modo de juego seleccionado (SIMULACRO, ENTRENAMIENTO, TUTOR).
+     */
+    public static void runTestSession(Student student, String moduleCode, String utsFilter, model.GameMode mode, Scanner scanner) {
+        System.out.println();
+        System.out.println("=========================================================================");
+        System.out.println("   SESIÓN DE AUTOEVALUACIÓN INTERACTIVA (" + moduleCode + " - " + mode + ")");
+        System.out.println("=========================================================================");
+
+        List<Question> allQuestions = new ArrayList<>();
+        
+        // Detectar y cargar archivos JSON de UTs para el módulo
+        java.io.File dir = new java.io.File("src");
+        java.io.File[] files = dir.listFiles((d, name) -> name.toLowerCase().startsWith(moduleCode.toLowerCase() + "-ut") && name.toLowerCase().endsWith(".json"));
+        if (files == null || files.length == 0) {
+            dir = new java.io.File(".");
+            files = dir.listFiles((d, name) -> name.toLowerCase().startsWith(moduleCode.toLowerCase() + "-ut") && name.toLowerCase().endsWith(".json"));
+        }
+
+        if (files != null) {
+            Arrays.sort(files);
+            for (java.io.File f : files) {
+                model.Quiz quiz = service.AssetLoader.loadQuizFromJson(f.getAbsolutePath());
+                if (quiz != null && quiz.getQuestions() != null) {
+                    allQuestions.addAll(quiz.getQuestions());
+                }
+            }
+        }
+
+        if (allQuestions.isEmpty()) {
+            System.out.println(" [!] No se encontraron preguntas JSON para el módulo " + moduleCode + ".");
+            System.out.println();
+            return;
+        }
+
+        List<Question> questionsToAsk = selectPrioritizedQuestions(allQuestions, student, 20);
+        if (questionsToAsk.isEmpty()) {
+            questionsToAsk = allQuestions;
+        }
+
+        int correctCount = 0;
+        int totalAnswered = 0;
+
+        for (int i = 0; i < questionsToAsk.size(); i++) {
+            Question q = questionsToAsk.get(i);
+            System.out.println();
+            System.out.println("-------------------------------------------------------------------------");
+            System.out.println(" Pregunta " + (i + 1) + " de " + questionsToAsk.size() + " [ID: " + q.getId() + "]");
+            System.out.println("-------------------------------------------------------------------------");
+            System.out.println(" " + q.getStatement());
+            System.out.println();
+
+            List<String> options = q.getOptions();
+            for (int o = 0; o < options.size(); o++) {
+                char letter = (char) ('A' + o);
+                System.out.println("   [" + letter + "] " + options.get(o));
+            }
+            System.out.println("-------------------------------------------------------------------------");
+            System.out.print(" Elige opción (A, B, C, D) [0 o Q para salir]: ");
+
+            String input = scanner.nextLine().trim().toUpperCase();
+            if (input.equals("0") || input.equals("Q")) {
+                System.out.println(" [i] Sesión interrumpida por el usuario. Guardando progreso...");
+                break;
+            }
+
+            int chosenIndex = -1;
+            if (input.equals("A")) chosenIndex = 0;
+            else if (input.equals("B")) chosenIndex = 1;
+            else if (input.equals("C")) chosenIndex = 2;
+            else if (input.equals("D")) chosenIndex = 3;
+
+            if (chosenIndex < 0 || chosenIndex >= options.size()) {
+                System.out.println(" [!] Opción no válida. Se cuenta como fallo.");
+            }
+
+            boolean isCorrect = (chosenIndex == q.getAnswerIndex());
+            if (isCorrect) {
+                correctCount++;
+                System.out.println(" ✅ ¡RESPUESTA CORRECTA!");
+            } else {
+                System.out.println(" ❌ ¡RESPUESTA INCORRECTA! La opción correcta era: " + (char)('A' + q.getAnswerIndex()));
+            }
+
+            if (q.getExtendedExplanation() != null && !q.getExtendedExplanation().isEmpty()) {
+                System.out.println(" 📖 Explicación: " + q.getExtendedExplanation());
+            }
+
+            totalAnswered++;
+            if (student != null) {
+                model.UserAnswer ua = student.getUserAnswers().get(q.getId());
+                if (ua == null) {
+                    ua = new model.UserAnswer(q.getId());
+                    student.addUserAnswer(ua);
+                }
+                ua.recordAnswer(isCorrect, "C1");
+            }
+        }
+
+        System.out.println();
+        System.out.println("=========================================================================");
+        System.out.println("                 RESULTADO DE LA SESIÓN DE ESTUDIO");
+        System.out.println("=========================================================================");
+        System.out.println(" Preguntas respondidas: " + totalAnswered);
+        System.out.println(" Aciertos: " + correctCount);
+        double finalScore = totalAnswered > 0 ? ((double) correctCount / totalAnswered) * 10.0 : 0.0;
+        System.out.printf(" Nota estimada: %.2f / 10.0%n", finalScore);
+        System.out.println("=========================================================================");
+        System.out.println();
+    }
+
 }
