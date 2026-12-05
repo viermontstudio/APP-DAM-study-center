@@ -44,14 +44,14 @@ public class AssetLoader {
     }
 
     /**
-     * Carga un Quiz desde un archivo JSON no encriptado.
+     * Carga un Quiz desde un archivo JSON o cifrado (.enc) sin contraseña explícita.
      */
     public static Quiz loadQuizFromJson(String jsonFilePath) {
         return loadQuizFromJson(jsonFilePath, null);
     }
 
     /**
-     * Carga un Quiz desde un archivo JSON (soporta descifrado si se proporciona contraseña para .enc).
+     * Carga un Quiz desde un archivo JSON o cifrado (.enc).
      */
     public static Quiz loadQuizFromJson(String jsonFilePath, String password) {
         File file = new File(jsonFilePath);
@@ -66,14 +66,36 @@ public class AssetLoader {
             return null;
         }
 
-        try (FileReader reader = new FileReader(file, StandardCharsets.UTF_8)) {
-            Quiz quiz = gson.fromJson(reader, Quiz.class);
+        try {
+            String jsonContent;
+            // Si el archivo termina en .enc, lo desciframos con CryptoUtils
+            if (file.getName().toLowerCase().endsWith(".enc")) {
+                if (password == null || password.isEmpty()) {
+                    password = "DAM_STUDY_MASTER_KEY_2026_#superpower"; // Contraseña por defecto del sistema
+                }
+                try (java.io.InputStream inputStream = java.nio.file.Files.newInputStream(file.toPath())) {
+                    jsonContent = CryptoUtils.decryptStreamToString(inputStream, password);
+                }
+            } else {
+                // Lectura normal de JSON en texto plano
+                try (java.io.FileReader reader = new java.io.FileReader(file, StandardCharsets.UTF_8)) {
+                    StringBuilder sb = new StringBuilder();
+                    char[] buffer = new char[1024];
+                    int numRead;
+                    while ((numRead = reader.read(buffer)) != -1) {
+                        sb.append(buffer, 0, numRead);
+                    }
+                    jsonContent = sb.toString();
+                }
+            }
+
+            Quiz quiz = gson.fromJson(jsonContent, Quiz.class);
             if (quiz != null && quiz.getQuestions() != null) {
                 sanitizeAndValidateQuestionIds(quiz.getQuestions(), file.getName());
             }
             return quiz;
         } catch (Exception e) {
-            System.err.println("[ERROR] Error al cargar '" + jsonFilePath + "': " + e.getMessage());
+            System.err.println("[ERROR] Error al cargar/descifrar '" + jsonFilePath + "': " + e.getMessage());
             return null;
         }
     }

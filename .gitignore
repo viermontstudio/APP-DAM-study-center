@@ -9,6 +9,11 @@ target/
 # Carpetas y archivos privados
 _private/
 *_private*
+arbol_proyecto.txt
+clinerules
+CifradorTest.java
+CifradorTest.class
+
 
 # Ignorar todos los ficheros JSON salvo el test de muestra
 *.json

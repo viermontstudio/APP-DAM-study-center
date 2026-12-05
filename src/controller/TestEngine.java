@@ -90,12 +90,12 @@ public class TestEngine {
 
         List<Question> allQuestions = new ArrayList<>();
         
-        // Detectar y cargar archivos JSON de UTs para el módulo
+        // Detectar y cargar archivos cifrados .enc (o .json) de UTs para el módulo
         java.io.File dir = new java.io.File("src");
-        java.io.File[] files = dir.listFiles((d, name) -> name.toLowerCase().startsWith(moduleCode.toLowerCase() + "-ut") && name.toLowerCase().endsWith(".json"));
+        java.io.File[] files = dir.listFiles((d, name) -> name.toLowerCase().startsWith(moduleCode.toLowerCase() + "-ut") && (name.toLowerCase().endsWith(".enc") || name.toLowerCase().endsWith(".json")));
         if (files == null || files.length == 0) {
             dir = new java.io.File(".");
-            files = dir.listFiles((d, name) -> name.toLowerCase().startsWith(moduleCode.toLowerCase() + "-ut") && name.toLowerCase().endsWith(".json"));
+            files = dir.listFiles((d, name) -> name.toLowerCase().startsWith(moduleCode.toLowerCase() + "-ut") && (name.toLowerCase().endsWith(".enc") || name.toLowerCase().endsWith(".json")));
         }
 
         if (files != null) {
@@ -142,7 +142,12 @@ public class TestEngine {
             int chosenIndex = -1;
             boolean exitRequested = false;
             while (true) {
-                String input = scanner.nextLine().trim().toUpperCase();
+                String lineInput = scanner.nextLine();
+                if (lineInput == null) {
+                    exitRequested = true;
+                    break;
+                }
+                String input = lineInput.trim().toUpperCase();
                 if (input.equals("0") || input.equals("Q")) {
                     System.out.println(" [i] Sesión interrumpida por el usuario. Guardando progreso...");
                     exitRequested = true;

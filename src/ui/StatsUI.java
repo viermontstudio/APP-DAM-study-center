@@ -279,15 +279,24 @@ public class StatsUI {
         for (int ut = 1; ut <= 15; ut++) {
             String numStr = String.format("%02d", ut);
             String jsonName = modLower + "-ut" + numStr + ".json";
+            String encName = modLower + "-ut" + numStr + ".enc";
             
-            File fSrc = new File("src/" + jsonName);
-            File fRoot = new File(jsonName);
+            File fSrcJson = new File("src/" + jsonName);
+            File fRootJson = new File(jsonName);
+            File fSrcEnc = new File("src/" + encName);
+            File fRootEnc = new File(encName);
             
-            if (fSrc.exists() || fRoot.exists()) {
-                totalFound += 30; // 30 preguntas por UT en los JSONs reales
+            if (fSrcJson.exists() || fRootJson.exists() || fSrcEnc.exists() || fRootEnc.exists()) {
+                totalFound += 30; // 30 preguntas por UT en los archivos reales
             } else {
-                try (InputStream is = StatsUI.class.getClassLoader().getResourceAsStream(jsonName)) {
-                    if (is != null) totalFound += 30;
+                try (InputStream is = StatsUI.class.getClassLoader().getResourceAsStream(encName)) {
+                    if (is != null) {
+                        totalFound += 30;
+                    } else {
+                        try (InputStream isJson = StatsUI.class.getClassLoader().getResourceAsStream(jsonName)) {
+                            if (isJson != null) totalFound += 30;
+                        } catch (Exception ignored) {}
+                    }
                 } catch (Exception ignored) {}
             }
         }
