@@ -139,20 +139,32 @@ public class TestEngine {
             System.out.println("-------------------------------------------------------------------------");
             System.out.print(" Elige opción (A, B, C, D) [0 o Q para salir]: ");
 
-            String input = scanner.nextLine().trim().toUpperCase();
-            if (input.equals("0") || input.equals("Q")) {
-                System.out.println(" [i] Sesión interrumpida por el usuario. Guardando progreso...");
-                break;
+            int chosenIndex = -1;
+            boolean exitRequested = false;
+            while (true) {
+                String input = scanner.nextLine().trim().toUpperCase();
+                if (input.equals("0") || input.equals("Q")) {
+                    System.out.println(" [i] Sesión interrumpida por el usuario. Guardando progreso...");
+                    exitRequested = true;
+                    break;
+                }
+                
+                chosenIndex = -1;
+                if (input.equals("A")) chosenIndex = 0;
+                else if (input.equals("B")) chosenIndex = 1;
+                else if (input.equals("C")) chosenIndex = 2;
+                else if (input.equals("D")) chosenIndex = 3;
+
+                if (chosenIndex >= 0 && chosenIndex < options.size()) {
+                    break;
+                }
+
+                System.out.println(" [!] Opción no válida. Por favor, introduce A, B, C o D (o 0/Q para salir):");
+                System.out.print(" Elige opción (A, B, C, D) [0 o Q para salir]: ");
             }
 
-            int chosenIndex = -1;
-            if (input.equals("A")) chosenIndex = 0;
-            else if (input.equals("B")) chosenIndex = 1;
-            else if (input.equals("C")) chosenIndex = 2;
-            else if (input.equals("D")) chosenIndex = 3;
-
-            if (chosenIndex < 0 || chosenIndex >= options.size()) {
-                System.out.println(" [!] Opción no válida. Se cuenta como fallo.");
+            if (exitRequested) {
+                break;
             }
 
             boolean isCorrect = (chosenIndex == q.getAnswerIndex());

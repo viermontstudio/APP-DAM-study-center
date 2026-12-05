@@ -7,12 +7,11 @@ import service.BadgeManager.ModuleProgress;
 
 import java.io.File;
 import java.io.InputStream;
-import java.util.Map;
 import java.util.Scanner;
 
 /**
  * StatsUI.java — Interfaz de Consola para Estadísticas Limpias (v12.0) + Gamificación (v6.1).
- * Total Insignias: 84
+ * Total Insignias: 90
  * Detección dinámica de archivos JSON para preguntas reales.
  * 
  * Ubicación en proyecto: src/ui/StatsUI.java
@@ -223,7 +222,7 @@ public class StatsUI {
         }
 
         System.out.println("-----------------------------------------------------------------------------------------");
-        System.out.printf(" Insignias obtenidas:          %d / 84%n", totalInsigniasDesbloqueadas);
+        System.out.printf(" Insignias obtenidas:          %d / 90%n", totalInsigniasDesbloqueadas);
         System.out.printf(" Módulos completados al 100%%: %d / 13%n", completedWorlds);
 
         if (student.hasReachedSiliconSingularity()) {

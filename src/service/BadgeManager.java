@@ -4,7 +4,7 @@ import ui.StatsUI;
 import java.util.*;
 
 /**
- * BadgeManager.java — Estándar Oficial de Gamificación v6.1 (Total 84 Insignias)
+ * BadgeManager.java — Estándar Oficial de Gamificación v6.2 (Total 90 Insignias)
  * Ubicación en proyecto: src/service/BadgeManager.java
  */
 public class BadgeManager {
